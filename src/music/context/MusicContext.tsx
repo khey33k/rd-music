@@ -1108,6 +1108,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const cloudUserIdRef = useRef<string | null>(null);
   cloudUserIdRef.current = cloudUser?.id ?? null;
   const isPullingCloudRef = useRef(false);
+  const syncGenerationRef = useRef(0);
   const initialCloudSyncDoneRef = useRef<string | null>(null);
 
   // Refs for latest local data during bidirectional cloud merge
@@ -1129,8 +1130,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       setIsCloudSyncing(true);
       setCloudSyncError(null);
 
+      const generation = syncGenerationRef.current;
       try {
         const cloud = await fetchCloudLibrary(userId);
+        if (generation !== syncGenerationRef.current) return;
 
         const LAST_CLOUD_UID_KEY = 'am_last_cloud_uid_v1';
         const prevUid = localStorage.getItem(LAST_CLOUD_UID_KEY);
@@ -1216,7 +1219,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         }
 
         // 5. SHARED Streaming Bot Config (so every account can play the shared catalog immediately)
-        const localCfg = telegramConfigRef.current;
+        const localCfg: TelegramBotConfig = isSwitchingDifferentUser ? { token: '', autoEnrichArtwork: true } : telegramConfigRef.current;
         const cloudCfg = cloud.telegramConfig || {};
         const mergedCfg: TelegramBotConfig = {
           ...localCfg,
@@ -1257,6 +1260,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           }),
         ]);
 
+        if (generation !== syncGenerationRef.current) return;
         initialCloudSyncDoneRef.current = userId;
         setLastCloudSyncAt(Date.now());
         if (!silent) {
@@ -1392,6 +1396,16 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOutCloud = useCallback(async () => {
+    syncGenerationRef.current += 1;
+    cloudUserIdRef.current = null;
+    initialCloudSyncDoneRef.current = null;
+    setPlaylists([]);
+    setFavoriteIdsArr([]);
+    setRecentlyPlayed([]);
+    setListeningStats({ totalSeconds: 0, totalPlays: 0, trackPlays: {}, artistPlays: {} });
+    setTelegramConfig({ token: '', autoEnrichArtwork: true });
+    saveTelegramConfig({ token: '', autoEnrichArtwork: true });
+    setCloudSyncError(null);
     await supabase.auth.signOut();
     setCloudUser(null);
     initialCloudSyncDoneRef.current = null;

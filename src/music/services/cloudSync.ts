@@ -174,7 +174,12 @@ export async function pushSharedTracks(userId: string, tracks: Track[]): Promise
   const syncable = tracks.filter((t) => t.source === 'telegram' && t.telegramFileId);
   const chunkSize = 150;
   for (let i = 0; i < syncable.length; i += chunkSize) {
-    const chunk = syncable.slice(i, i + chunkSize).map((t) => trackToSharedRow(userId, t));
+    const candidates = syncable.slice(i, i + chunkSize);
+    const { data: existing, error: readError } = await supabase.from('shared_tracks').select('track_id,added_by').in('track_id', candidates.map(t => t.id));
+    if (readError) throw new Error(readError.message);
+    const owners = new Map((existing || []).map(row => [row.track_id, row.added_by]));
+    const chunk = candidates.filter(t => !owners.has(t.id) || owners.get(t.id) === userId).map(t => trackToSharedRow(userId, t));
+    if (!chunk.length) continue;
     const { error } = await supabase
       .from('shared_tracks')
       .upsert(chunk, { onConflict: 'track_id' });
