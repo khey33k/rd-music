@@ -112,11 +112,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" className="dark" style={{ backgroundColor: "#000000" }}>
       <head>
         <HeadContent />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('am_theme_v1');var dark=t?t==='dark':(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var bg=dark?'#000000':'#ffffff';document.documentElement.classList.toggle('dark',dark);document.documentElement.style.backgroundColor=bg;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',bg);}catch(e){}})();`,
+          }}
+        />
       </head>
-      <body>
+      <body style={{ backgroundColor: "var(--am-bg, #000000)" }}>
         {children}
         <Scripts />
       </body>

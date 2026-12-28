@@ -13,5 +13,23 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 function Index() {
-  return <ClientOnly fallback={<div className="min-h-screen flex items-center justify-center">Chargement de Musique…</div>}><Suspense fallback={<div>Chargement de Musique…</div>}><MusicApp /></Suspense></ClientOnly>;
+  return (
+    <ClientOnly
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-black text-white/70 text-sm">
+          Chargement de Musique…
+        </div>
+      }
+    >
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-black text-white/70 text-sm">
+            Chargement de Musique…
+          </div>
+        }
+      >
+        <MusicApp />
+      </Suspense>
+    </ClientOnly>
+  );
 }
