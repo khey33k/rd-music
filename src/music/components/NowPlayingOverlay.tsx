@@ -465,7 +465,7 @@ export function NowPlayingOverlay() {
   );
 
   return (
-    <div className="fixed inset-0 h-[100lvh] md:h-full z-50">
+    <div className="fixed inset-0 h-[100dvh] md:h-full z-50">
       {/* Smooth Dimming Backdrop behind the sliding sheet */}
       <div
         onClick={() => setNowPlayingOpen(false)}
@@ -518,7 +518,7 @@ export function NowPlayingOverlay() {
           }}
         >
           {/* Top iOS Drag Grabber + Active Sleep Timer Pill */}
-          <div className="flex items-center justify-between pt-1 pb-2 relative">
+          <div className="shrink-0 flex items-center justify-between pt-0.5 pb-1 relative">
             <div className="w-16" />
             <button
               type="button"
@@ -551,11 +551,11 @@ export function NowPlayingOverlay() {
 
           {mobileMode === 'player' ? (
             <div key="mobile-player" className="am-fade-scale flex-1 flex flex-col justify-between min-h-0">
-              {/* Center Artwork (Apple Music spring scale on play/pause + track-change animation) */}
-              <div className="flex-1 flex flex-col items-center justify-center py-2 gap-3">
+              {/* Center Artwork (responsive flex sizing so bottom controls NEVER overflow on any iPhone!) */}
+              <div className="flex-1 min-h-0 flex flex-col items-center justify-center py-1 gap-2">
                 <div
                   key={currentTrack.id}
-                  className={`am-art-switch w-full max-w-[320px] aspect-square rounded-[14px] overflow-hidden am-ios-spring transition-all duration-500 ${
+                  className={`am-art-switch h-full max-h-[min(300px,36dvh)] max-w-[min(300px,78vw)] aspect-square rounded-[14px] overflow-hidden am-ios-spring transition-all duration-500 ${
                     isPlaying
                       ? 'scale-100 shadow-[0_24px_60px_rgba(0,0,0,0.45)]'
                       : 'scale-[0.86] shadow-[0_12px_28px_rgba(0,0,0,0.35)]'
@@ -571,7 +571,7 @@ export function NowPlayingOverlay() {
                 {/* Live DJ AutoMix Blend Pill */}
                 {isMixingNow && mixingNextTrack && (
                   <div
-                    className="am-mix-glow am-fade-scale inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[12px] font-bold text-white"
+                    className="am-mix-glow am-fade-scale shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[12px] font-bold text-white"
                     style={{
                       background: 'linear-gradient(90deg, #FA2D48 0%, #BF5AF2 100%)',
                     }}
@@ -585,7 +585,7 @@ export function NowPlayingOverlay() {
               </div>
 
               {/* Bottom Controls Cluster */}
-              <div className="space-y-6 pb-2">
+              <div className="shrink-0 space-y-4 pb-1">
                 {/* Title + Explicit + Artist + Actions */}
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -657,34 +657,34 @@ export function NowPlayingOverlay() {
                 />
 
                 {/* Large Clean iOS Transport Trio */}
-                <div className="flex items-center justify-around py-1">
+                <div className="flex items-center justify-around">
                   <button
                     type="button"
                     onClick={prevTrack}
                     aria-label="Morceau précédent"
-                    className="p-3 text-white active:scale-85 transition-transform duration-150 cursor-pointer"
+                    className="p-2 text-white active:scale-85 transition-transform duration-150 cursor-pointer"
                   >
-                    <SkipBack className="w-10 h-10 fill-current" />
+                    <SkipBack className="w-9 h-9 fill-current" />
                   </button>
                   <button
                     type="button"
                     onClick={togglePlay}
                     aria-label={isPlaying ? 'Mettre en pause' : 'Lire'}
-                    className="p-3 text-white active:scale-85 transition-transform duration-150 cursor-pointer"
+                    className="p-2 text-white active:scale-85 transition-transform duration-150 cursor-pointer"
                   >
                     {isPlaying ? (
-                      <Pause className="w-12 h-12 fill-current" />
+                      <Pause className="w-11 h-11 fill-current" />
                     ) : (
-                      <Play className="w-12 h-12 fill-current ml-1" />
+                      <Play className="w-11 h-11 fill-current ml-1" />
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={nextTrack}
                     aria-label="Morceau suivant"
-                    className="p-3 text-white active:scale-85 transition-transform duration-150 cursor-pointer"
+                    className="p-2 text-white active:scale-85 transition-transform duration-150 cursor-pointer"
                   >
-                    <SkipForward className="w-10 h-10 fill-current" />
+                    <SkipForward className="w-9 h-9 fill-current" />
                   </button>
                 </div>
 
@@ -776,7 +776,7 @@ export function NowPlayingOverlay() {
           )}
 
           {/* Exact iOS Bottom Action Row (Lyrics • AutoMix DJ • Repeat • Queue+Shuffle) */}
-          <div className="pt-2 flex items-center justify-around">
+          <div className="shrink-0 pt-2 flex items-center justify-around">
             <button
               type="button"
               onClick={() => setMobileMode((m) => (m === 'lyrics' ? 'player' : 'lyrics'))}
