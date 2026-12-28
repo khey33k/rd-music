@@ -12,9 +12,11 @@ import {
   Music2,
   Play,
   RefreshCw,
+  SearchCheck,
   Send,
   ShieldCheck,
   Sparkles,
+  Square,
   Upload,
   Users,
 } from 'lucide-react';
@@ -28,8 +30,13 @@ import { groupTracksIntoAlbums, groupTracksIntoArtists } from './LibraryViews';
 export function TelegramBridgeView() {
   const {
     telegramConfig,
+    updateTelegramConfig,
     telegramTracks,
     connectAndSyncTelegram,
+    scanBotMissingTracks,
+    cancelBotScan,
+    isScanningBot,
+    botScanProgress,
     scanTelegramChannel,
     enrichLibraryMetadata,
     exportLibraryBackup,
@@ -259,6 +266,27 @@ export function TelegramBridgeView() {
             />
           </label>
 
+          <label className="flex items-center justify-between p-3.5 rounded-xl bg-[var(--am-bg)] border border-[var(--am-border)] cursor-pointer">
+            <div className="flex items-center gap-3">
+              <RefreshCw className="w-4 h-4 text-emerald-500 shrink-0" />
+              <div>
+                <p className="text-[13.5px] font-semibold">
+                  Mise à jour auto (chaque 100 nouveaux morceaux)
+                </p>
+                <p className="text-[12px] text-[var(--am-text-secondary)]">
+                  Surveille le bot automatiquement, classe les nouveautés et sauvegarde sur le cloud
+                  à chaque lot de 100 sons
+                </p>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={telegramConfig.autoSyncEnabled !== false}
+              onChange={(e) => updateTelegramConfig({ autoSyncEnabled: e.target.checked })}
+              className="w-4 h-4 accent-[#FA233B]"
+            />
+          </label>
+
           {/* Status & Connection Badges */}
           {telegramConfig.botUsername && (
             <div className="flex flex-wrap gap-2 text-[12px]">
@@ -319,20 +347,83 @@ export function TelegramBridgeView() {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={!tokenInput.trim() || isSyncingTelegram}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-45 text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
-          >
-            {isSyncingTelegram ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <RefreshCw className="w-4 h-4" />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="submit"
+              disabled={!tokenInput.trim() || isSyncingTelegram || isScanningBot}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-45 text-white text-[13.5px] font-semibold transition-colors cursor-pointer"
+            >
+              {isSyncingTelegram ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <RefreshCw className="w-4 h-4" />
+              )}
+              {telegramConfig.botUsername
+                ? 'Synchroniser les nouveaux sons'
+                : 'Connecter & Synchroniser'}
+            </button>
+
+            {telegramConfig.token && (
+              isScanningBot ? (
+                <button
+                  type="button"
+                  onClick={cancelBotScan}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-500 border border-red-500/30 text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  Arrêter le scan
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isSyncingTelegram || !telegramConfig.userChatId}
+                  onClick={async () => {
+                    setStatus(null);
+                    const res = await scanBotMissingTracks();
+                    setStatus(res);
+                  }}
+                  title="Parcourt tous les messages du bot pour retrouver les morceaux sautés ou anciens qui ne sont pas encore dans l'app"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--am-accent)] hover:bg-[var(--am-accent-hover)] disabled:opacity-45 text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  <SearchCheck className="w-4 h-4" />
+                  Récupérer tous les morceaux manquants
+                </button>
+              )
             )}
-            {telegramConfig.botUsername
-              ? 'Synchroniser les nouveaux sons'
-              : 'Connecter & Synchroniser'}
-          </button>
+          </div>
+
+          {isScanningBot && botScanProgress && (
+            <div className="p-3.5 rounded-xl bg-[var(--am-bg)] border border-[var(--am-border-strong)] space-y-2">
+              <div className="flex items-center justify-between text-[12.5px] font-semibold">
+                <span className="flex items-center gap-2 text-[var(--am-text)]">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--am-accent)]" />
+                  Scan complet du bot en cours…
+                </span>
+                <span className="tabular-nums text-[var(--am-accent)]">
+                  {botScanProgress.scanned} / {botScanProgress.total}
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-[var(--am-border)] overflow-hidden">
+                <div
+                  className="h-full bg-[var(--am-accent)] transition-all duration-200"
+                  style={{
+                    width: `${
+                      botScanProgress.total > 0
+                        ? Math.min(100, Math.round((botScanProgress.scanned / botScanProgress.total) * 100))
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <p className="text-[11.5px] text-[var(--am-text-secondary)]">
+                +{botScanProgress.added} manquant{botScanProgress.added > 1 ? 's' : ''} ajouté
+                {botScanProgress.added > 1 ? 's' : ''} • {botScanProgress.alreadyInApp} déjà dans
+                l’app
+                {botScanProgress.skippedTooLarge > 0 &&
+                  ` • ${botScanProgress.skippedTooLarge} > 20 Mo ignoré(s)`}
+              </p>
+            </div>
+          )}
         </form>
 
         {/* Step 2: Import Existing Channel History */}

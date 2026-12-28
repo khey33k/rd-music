@@ -75,6 +75,8 @@ export interface TelegramBotConfig {
   lastUpdateId?: (number) | undefined;
   lastSyncedAt?: (number) | undefined;
   autoEnrichArtwork: boolean;
+  /** Automatically watch the bot and sync/classify/push every 100 new tracks & on new arrivals */
+  autoSyncEnabled?: (boolean) | undefined;
 }
 
 export type MediaServerType = 'subsonic' | 'jellyfin';

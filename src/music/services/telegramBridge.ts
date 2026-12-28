@@ -185,7 +185,10 @@ function extractAudioFromMessage(msg: TelegramMessage): TelegramAudio | undefine
   if (
     msg.document &&
     (msg.document.mime_type?.startsWith('audio/') ||
-      /\.(mp3|m4a|wav|flac|ogg|aac|opus)$/i.test(msg.document.file_name || ''))
+      msg.document.mime_type === 'application/ogg' ||
+      /\.(mp3|m4a|mp4|wav|flac|ogg|aac|opus|wma|alac|aiff|webm)$/i.test(
+        msg.document.file_name || ''
+      ))
   ) {
     return msg.document;
   }
@@ -309,11 +312,12 @@ export async function syncTelegramBotAudio(
 }> {
   const token = config.token.trim();
 
-  // Paginate through ALL pending updates (not just the first 100!) using offset = maxUpdateId + 1
+  // Always start from offset 0 (no skip!) so any unacknowledged updates still in Telegram's queue
+  // are never missed even if synced across multiple devices or after an interrupted request.
   const allUpdates: TelegramUpdate[] = [];
-  let currentOffset = config.lastUpdateId ? config.lastUpdateId + 1 : undefined;
+  let currentOffset: number | undefined = 0;
   let maxUpdateId = config.lastUpdateId || 0;
-  const MAX_PAGES = 25; // up to 2,500 updates in one sync
+  const MAX_PAGES = 40; // up to 4,000 updates in one sync
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const data = await callTelegramDirect<{
@@ -334,20 +338,14 @@ export async function syncTelegramBotAudio(
     if (batch.length === 0) break;
 
     allUpdates.push(...batch);
+    let pageMax = 0;
     for (const u of batch) {
+      if (u.update_id > pageMax) pageMax = u.update_id;
       if (u.update_id > maxUpdateId) maxUpdateId = u.update_id;
     }
-    currentOffset = maxUpdateId + 1;
+    currentOffset = pageMax + 1;
 
     if (batch.length < 100) break;
-  }
-
-  // Acknowledge processed updates to Telegram so its 100-item queue advances cleanly for future syncs
-  if (maxUpdateId > (config.lastUpdateId || 0)) {
-    callTelegramDirect(token, 'getUpdates', {
-      offset: maxUpdateId + 1,
-      limit: 1,
-    }).catch(() => {});
   }
 
   const byId = new Map<string, Track>();
@@ -405,7 +403,15 @@ export async function syncTelegramBotAudio(
   }
 
   const merged = Array.from(byId.values()).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+  // Persist all tracks BEFORE acknowledging updates to Telegram so nothing is ever lost!
   saveTelegramTracks(merged);
+
+  if (allUpdates.length > 0 && maxUpdateId > 0) {
+    callTelegramDirect(token, 'getUpdates', {
+      offset: maxUpdateId + 1,
+      limit: 1,
+    }).catch(() => {});
+  }
 
   return {
     tracks: merged,
@@ -416,6 +422,269 @@ export async function syncTelegramBotAudio(
     userChatLabel,
     lastUpdateId: maxUpdateId || config.lastUpdateId,
     detectedChannels: Array.from(channelMap.values()),
+  };
+}
+
+/**
+ * Helper: forwardMessage with up to 4 automatic retries on Telegram 429 rate-limit.
+ */
+async function forwardMessageWithRetry(
+  token: string,
+  targetChatId: number,
+  fromChatId: number | string,
+  messageId: number,
+  signal?: (AbortSignal) | undefined
+): Promise<{
+  ok: boolean;
+  error_code?: (number) | undefined;
+  description?: (string) | undefined;
+  parameters?: ({ retry_after?: (number) | undefined }) | undefined;
+  result?: (TelegramMessage) | undefined;
+}> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (signal?.aborted) return { ok: false, description: 'aborted' };
+
+    const res = await callTelegramDirect<{
+      ok: boolean;
+      error_code?: (number) | undefined;
+      description?: (string) | undefined;
+      parameters?: ({ retry_after?: (number) | undefined }) | undefined;
+      result?: (TelegramMessage) | undefined;
+    }>(
+      token,
+      'forwardMessage',
+      {
+        chat_id: targetChatId,
+        from_chat_id: fromChatId,
+        message_id: messageId,
+        disable_notification: true,
+      },
+      'POST'
+    );
+
+    if (res.ok || res.error_code !== 429) {
+      return res;
+    }
+
+    const waitMs = Math.min(res.parameters?.retry_after || 2, 12) * 1000 + 250;
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+
+  return { ok: false, error_code: 429, description: 'Rate limit exceeded' };
+}
+
+export interface BotScanProgress {
+  scanned: number;
+  total: number;
+  added: number;
+  alreadyInApp: number;
+  skippedTooLarge: number;
+}
+
+/**
+ * Exhaustive Bot Private-Chat Missing-Track Scanner:
+ * Probes the latest message_id in the bot's private chat, then walks EVERY message_id from
+ * latest down to 1, ignores tracks already present in the app, and recovers EVERY skipped or
+ * older audio track automatically — cleaning up every temporary probe message silently!
+ */
+export async function scanBotPrivateChatMissingTracks(
+  config: TelegramBotConfig,
+  existingTracks: Track[],
+  options?: ({
+    signal?: (AbortSignal) | undefined;
+    onProgress?: ((p: BotScanProgress) => void) | undefined;
+    onBatchUpdate?: ((tracks: Track[]) => void) | undefined;
+    milestoneEvery?: (number) | undefined;
+    onMilestone?: ((tracks: Track[], addedSoFar: number) => void) | undefined;
+  }) | undefined
+): Promise<{
+  tracks: Track[];
+  addedCount: number;
+  alreadyInApp: number;
+  scannedCount: number;
+  totalMessages: number;
+  skippedTooLarge: number;
+  aborted: boolean;
+}> {
+  const token = config.token.trim();
+  const userChatId = config.userChatId;
+  if (!userChatId) {
+    throw new Error(
+      'Chat privé non détecté. Envoyez /start à votre bot sur Telegram puis cliquez sur Synchroniser.'
+    );
+  }
+
+  // Step 1: Probe the exact highest message_id in the private bot chat silently
+  const probeRes = await callTelegramDirect<{
+    ok: boolean;
+    result?: (TelegramMessage) | undefined;
+    description?: (string) | undefined;
+  }>(
+    token,
+    'sendMessage',
+    {
+      chat_id: userChatId,
+      text: '🔍 Scan en cours…',
+      disable_notification: true,
+    },
+    'POST'
+  );
+
+  if (!probeRes.ok || !probeRes.result?.message_id) {
+    throw new Error(formatTelegramError(probeRes.description));
+  }
+
+  const probeMsgId = probeRes.result.message_id;
+  callTelegramDirect(
+    token,
+    'deleteMessage',
+    { chat_id: userChatId, message_id: probeMsgId },
+    'POST'
+  ).catch(() => {});
+
+  const latestMsgId = Math.max(0, probeMsgId - 1);
+  if (latestMsgId === 0) {
+    return {
+      tracks: existingTracks,
+      addedCount: 0,
+      alreadyInApp: 0,
+      scannedCount: 0,
+      totalMessages: 0,
+      skippedTooLarge: 0,
+      aborted: false,
+    };
+  }
+
+  const byId = new Map<string, Track>();
+  const byFileId = new Set<string>();
+  for (const t of existingTracks) {
+    byId.set(t.id, t);
+    if (t.telegramFileId) byFileId.add(t.telegramFileId);
+  }
+
+  let scanned = 0;
+  let addedCount = 0;
+  let alreadyInApp = 0;
+  let skippedTooLarge = 0;
+  let unsavedNew = 0;
+  const milestoneStep = options?.milestoneEvery || 100;
+  let nextMilestone = milestoneStep;
+
+  const emitProgress = () => {
+    options?.onProgress?.({
+      scanned,
+      total: latestMsgId,
+      added: addedCount,
+      alreadyInApp,
+      skippedTooLarge,
+    });
+  };
+  emitProgress();
+
+  const CONCURRENCY = 3;
+  for (let cursor = latestMsgId; cursor >= 1; cursor -= CONCURRENCY) {
+    if (options?.signal?.aborted) break;
+
+    const batchIds: number[] = [];
+    for (let k = 0; k < CONCURRENCY && cursor - k >= 1; k++) {
+      batchIds.push(cursor - k);
+    }
+
+    await Promise.all(
+      batchIds.map(async (msgId) => {
+        if (options?.signal?.aborted) return;
+
+        const fwdJson = await forwardMessageWithRetry(
+          token,
+          userChatId,
+          userChatId,
+          msgId,
+          options?.signal
+        );
+
+        scanned++;
+
+        if (!fwdJson.ok) {
+          const desc = (fwdJson.description || '').toLowerCase();
+          if (
+            desc.includes('bot was blocked') ||
+            desc.includes('chat not found') ||
+            desc.includes('unauthorized')
+          ) {
+            throw new Error(formatTelegramError(fwdJson.description));
+          }
+          return;
+        }
+
+        const msg = fwdJson.result;
+        if (!msg) return;
+
+        callTelegramDirect(
+          token,
+          'deleteMessage',
+          { chat_id: userChatId, message_id: msg.message_id },
+          'POST'
+        ).catch(() => {});
+
+        const audio = extractAudioFromMessage(msg);
+        if (!audio?.file_id) return;
+
+        if (audio.file_size && audio.file_size > 20 * 1024 * 1024) {
+          skippedTooLarge++;
+          return;
+        }
+
+        const trackId = `tg-${audio.file_unique_id || audio.file_id}`;
+        if (byId.has(trackId) || byFileId.has(audio.file_id)) {
+          alreadyInApp++;
+          return;
+        }
+
+        const track = buildTrackFastFromTelegramMessage(
+          { ...msg, original_message_id: msgId },
+          audio
+        );
+        byId.set(trackId, track);
+        byFileId.add(audio.file_id);
+        addedCount++;
+        unsavedNew++;
+      })
+    );
+
+    emitProgress();
+
+    if (unsavedNew >= 5) {
+      unsavedNew = 0;
+      const snapshot = Array.from(byId.values()).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+      saveTelegramTracks(snapshot);
+      options?.onBatchUpdate?.(snapshot);
+    }
+
+    if (addedCount >= nextMilestone) {
+      while (addedCount >= nextMilestone) {
+        nextMilestone += milestoneStep;
+      }
+      const snapshot = Array.from(byId.values()).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+      saveTelegramTracks(snapshot);
+      options?.onBatchUpdate?.(snapshot);
+      options?.onMilestone?.(snapshot, addedCount);
+    }
+
+    await new Promise((r) => setTimeout(r, 150));
+  }
+
+  const merged = Array.from(byId.values()).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+  saveTelegramTracks(merged);
+  options?.onBatchUpdate?.(merged);
+
+  return {
+    tracks: merged,
+    addedCount,
+    alreadyInApp,
+    scannedCount: scanned,
+    totalMessages: latestMsgId,
+    skippedTooLarge,
+    aborted: Boolean(options?.signal?.aborted),
   };
 }
 
@@ -444,9 +713,8 @@ export async function scanTelegramChannelHistory(
   }
 
   const start = Math.max(1, fromId);
-  const end = Math.max(start, Math.min(start + 79, toId));
+  const end = Math.max(start, toId);
 
-  // Verify access to the channel
   const chatJson = await callTelegramDirect<{
     ok: boolean;
     result?: ({ id: number; title?: (string) | undefined; username?: (string) | undefined }) | undefined;
@@ -469,39 +737,7 @@ export async function scanTelegramChannelHistory(
 
   for (let msgId = end; msgId >= start; msgId--) {
     scannedCount++;
-    let fwdJson = await callTelegramDirect<{
-      ok: boolean;
-      error_code?: (number) | undefined;
-      description?: (string) | undefined;
-      parameters?: ({ retry_after?: (number) | undefined }) | undefined;
-      result?: (TelegramMessage) | undefined;
-    }>(
-      token,
-      'forwardMessage',
-      {
-        chat_id: userChatId,
-        from_chat_id: channelRef,
-        message_id: msgId,
-        disable_notification: true,
-      },
-      'POST'
-    );
-
-    if (!fwdJson.ok && fwdJson.error_code === 429 && fwdJson.parameters?.retry_after) {
-      const waitMs = Math.min(fwdJson.parameters.retry_after, 6) * 1000;
-      await new Promise((r) => setTimeout(r, waitMs));
-      fwdJson = await callTelegramDirect(
-        token,
-        'forwardMessage',
-        {
-          chat_id: userChatId,
-          from_chat_id: channelRef,
-          message_id: msgId,
-          disable_notification: true,
-        },
-        'POST'
-      );
-    }
+    const fwdJson = await forwardMessageWithRetry(token, userChatId, channelRef, msgId);
 
     if (!fwdJson.ok) {
       const desc = (fwdJson.description || '').toLowerCase();
@@ -518,7 +754,6 @@ export async function scanTelegramChannelHistory(
 
     const msg = fwdJson.result;
     if (msg) {
-      // Immediately clean up temporary forwarded copy in user's private bot chat
       callTelegramDirect(
         token,
         'deleteMessage',
@@ -545,7 +780,7 @@ export async function scanTelegramChannelHistory(
     }
 
     if (scannedCount % 10 === 0) {
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 260));
     }
   }
 
