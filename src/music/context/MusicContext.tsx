@@ -266,7 +266,18 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    const barColor = isDark ? '#000000' : '#ffffff';
+    document.documentElement.style.backgroundColor = barColor;
+    document.body.style.backgroundColor = barColor;
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', barColor);
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 

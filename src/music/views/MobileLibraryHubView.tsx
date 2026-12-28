@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronRight,
   Cloud,
@@ -174,12 +175,14 @@ export function MobileLibraryHubView() {
         </section>
       )}
 
-      {/* Discreet iOS Settings Sheet (Audio, Theme, Sync & Sources) */}
-      {settingsOpen && (
-        <div
-          className="fixed inset-0 z-[80] bg-black/55 backdrop-blur-md flex items-end justify-center"
-          onClick={() => setSettingsOpen(false)}
-        >
+      {/* Discreet iOS Settings Sheet rendered in document.body Portal so it sits cleanly ABOVE the bottom tab bar */}
+      {settingsOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[110] bg-black/55 backdrop-blur-md flex items-end justify-center"
+            onClick={() => setSettingsOpen(false)}
+          >
           <div
             onClick={(e) => e.stopPropagation()}
             className="am-fade-scale w-full max-w-md rounded-t-3xl bg-[var(--am-bg-elevated)] border-t border-[var(--am-border-strong)] p-5 space-y-4 shadow-2xl"
@@ -285,8 +288,9 @@ export function MobileLibraryHubView() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
