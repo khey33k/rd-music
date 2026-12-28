@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Airplay,
   Check,
   ChevronDown,
   Heart,
@@ -18,11 +17,42 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
-  SlidersHorizontal,
   Volume1,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+
+/** Exact Apple Music iOS AirPlay Audio icon (upward triangle + 3 concentric radar arcs) */
+function AppleAirPlayIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M5.6 16.4A8.5 8.5 0 1 1 18.4 16.4"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M8.1 14.3A5.4 5.4 0 1 1 15.9 14.3"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M10.4 12.1A2.4 2.4 0 1 1 13.6 12.1"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path d="M12 13.8L7.4 20.2H16.6L12 13.8Z" fill="currentColor" />
+    </svg>
+  );
+}
 import { useMusic } from '../context/MusicContext';
 import { formatRemaining, formatTime } from '../utils/format';
 import { upgradeArtwork } from '../services/itunesApi';
@@ -82,7 +112,6 @@ export function NowPlayingOverlay() {
     toggleAutoMix,
     isMixingNow,
     mixingNextTrack,
-    setAudioSettingsOpen,
     sleepTimerEndsAt,
     sleepTimerEndOfTrack,
     sleepTimerRemainingSec,
@@ -407,13 +436,13 @@ export function NowPlayingOverlay() {
 
   const renderQueueContent = () => (
     <div className="py-2 space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-[17px] font-bold text-white/95">À suivre ({upcoming.length})</h3>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={toggleShuffle}
-            className={`px-3 py-1 rounded-full text-[12px] font-semibold flex items-center gap-1.5 transition-transform active:scale-95 ${
+            className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold flex items-center gap-1 transition-transform active:scale-95 cursor-pointer ${
               shuffle ? 'bg-white text-black' : 'bg-white/15 text-white/85'
             }`}
           >
@@ -423,12 +452,27 @@ export function NowPlayingOverlay() {
           <button
             type="button"
             onClick={cycleRepeat}
-            className={`px-3 py-1 rounded-full text-[12px] font-semibold flex items-center gap-1.5 transition-transform active:scale-95 ${
+            className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold flex items-center gap-1 transition-transform active:scale-95 cursor-pointer ${
               repeat !== 'off' ? 'bg-white text-black' : 'bg-white/15 text-white/85'
             }`}
           >
             {repeat === 'one' ? <Repeat1 className="w-3.5 h-3.5" /> : <Repeat className="w-3.5 h-3.5" />}
             Répéter
+          </button>
+          <button
+            type="button"
+            onClick={toggleAutoMix}
+            className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold flex items-center gap-1 transition-transform active:scale-95 cursor-pointer ${
+              audioSettings.autoMix ? 'text-white shadow-sm' : 'bg-white/15 text-white/85'
+            }`}
+            style={
+              audioSettings.autoMix
+                ? { background: 'linear-gradient(90deg, #FA2D48 0%, #BF5AF2 100%)' }
+                : undefined
+            }
+          >
+            <InfinityIcon className="w-3.5 h-3.5" />
+            Mixage
           </button>
         </div>
       </div>
@@ -688,28 +732,8 @@ export function NowPlayingOverlay() {
                   </button>
                 </div>
 
-                {/* Volume Scrubber (Desktop/Android) OR Native iOS AirPlay + Hardware Volume Strip */}
-                {isIOS ? (
-                  <div className="flex items-center justify-between gap-2.5">
-                    <button
-                      type="button"
-                      onClick={triggerAirPlay}
-                      className="flex-1 flex items-center justify-center gap-2 py-2 px-3.5 rounded-full bg-white/12 active:bg-white/20 text-white/85 text-[12.5px] font-semibold transition-all active:scale-95 cursor-pointer"
-                    >
-                      <Airplay className="w-4 h-4" />
-                      <span>AirPlay / Sortie audio</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAudioSettingsOpen(true)}
-                      aria-label="Réglages audio"
-                      className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-full bg-white/12 active:bg-white/20 text-white/75 text-[12.5px] font-semibold transition-all active:scale-95 cursor-pointer shrink-0"
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
-                      <span>Audio</span>
-                    </button>
-                  </div>
-                ) : (
+                {/* Volume Scrubber on Desktop/Android only (iPhone uses hardware volume + native AirPlay below!) */}
+                {!isIOS && (
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
@@ -775,8 +799,8 @@ export function NowPlayingOverlay() {
             </div>
           )}
 
-          {/* Exact iOS Bottom Action Row (Lyrics • AutoMix DJ • Repeat • Queue+Shuffle) */}
-          <div className="shrink-0 pt-2 flex items-center justify-around">
+          {/* Exact Apple Music iOS 3-Icon Bottom Row: [Paroles] • [AirPlay Audio] • [À suivre + Badge] */}
+          <div className="shrink-0 pt-3 flex items-center justify-around">
             <button
               type="button"
               onClick={() => setMobileMode((m) => (m === 'lyrics' ? 'player' : 'lyrics'))}
@@ -784,41 +808,19 @@ export function NowPlayingOverlay() {
               className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer ${
                 mobileMode === 'lyrics'
                   ? 'bg-white text-black shadow-md'
-                  : 'bg-white/12 text-white/80'
+                  : 'text-white/75 active:bg-white/12'
               }`}
             >
-              <MessageSquareQuote className="w-5 h-5" />
+              <MessageSquareQuote className="w-[22px] h-[22px]" />
             </button>
 
             <button
               type="button"
-              onClick={toggleAutoMix}
-              aria-label="Mode Mixage (AutoMix)"
-              title={audioSettings.autoMix ? 'Mode Mixage activé' : 'Activer le Mode Mixage'}
-              className={`px-3.5 h-10 rounded-full flex items-center gap-1.5 text-[12px] font-bold transition-all duration-200 active:scale-90 cursor-pointer ${
-                audioSettings.autoMix
-                  ? 'text-white shadow-md am-mix-glow'
-                  : 'bg-white/12 text-white/80'
-              }`}
-              style={
-                audioSettings.autoMix
-                  ? { background: 'linear-gradient(90deg, #FA2D48 0%, #BF5AF2 100%)' }
-                  : undefined
-              }
+              onClick={triggerAirPlay}
+              aria-label="AirPlay et sortie audio"
+              className="w-11 h-11 rounded-full flex items-center justify-center text-white/80 active:bg-white/15 active:scale-90 transition-all duration-200 cursor-pointer"
             >
-              <InfinityIcon className="w-4 h-4" />
-              <span>Mixage</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={cycleRepeat}
-              aria-label="Répétition"
-              className={`w-11 h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer ${
-                repeat !== 'off' ? 'bg-white text-black shadow-md' : 'text-white/75'
-              }`}
-            >
-              {repeat === 'one' ? <Repeat1 className="w-5 h-5" /> : <Repeat className="w-5 h-5" />}
+              <AppleAirPlayIcon className="w-[25px] h-[25px]" />
             </button>
 
             <button
@@ -828,13 +830,23 @@ export function NowPlayingOverlay() {
               className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer ${
                 mobileMode === 'queue'
                   ? 'bg-white text-black shadow-md'
-                  : 'text-white/80'
+                  : 'text-white/80 active:bg-white/12'
               }`}
             >
-              <ListMusic className="w-5 h-5" />
-              {shuffle && (
-                <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-white/30 backdrop-blur-md flex items-center justify-center">
-                  <Shuffle className="w-2.5 h-2.5 text-white" />
+              <ListMusic className="w-[22px] h-[22px]" />
+              {(shuffle || audioSettings.autoMix) && (
+                <span
+                  className={`absolute top-0 right-0 w-[18px] h-[18px] rounded-full flex items-center justify-center backdrop-blur-md ${
+                    audioSettings.autoMix
+                      ? 'bg-[#FA2D48] text-white'
+                      : 'bg-white/25 text-white'
+                  }`}
+                >
+                  {audioSettings.autoMix ? (
+                    <InfinityIcon className="w-2.5 h-2.5" />
+                  ) : (
+                    <Shuffle className="w-2.5 h-2.5" />
+                  )}
                 </span>
               )}
             </button>
