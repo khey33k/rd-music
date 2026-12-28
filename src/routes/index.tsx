@@ -1,23 +1,17 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { createFileRoute, ClientOnly } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
+const MusicApp = lazy(() => import("../music/MusicApp"));
 export const Route = createFileRoute("/")({
+  head: () => ({ meta: [
+    { title: "Musique — Votre bibliothèque" },
+    { name: "description", content: "Votre bibliothèque musicale, vos playlists et votre lecteur personnel." },
+    { property: "og:title", content: "Musique — Votre bibliothèque" },
+    { property: "og:description", content: "Votre bibliothèque musicale et votre lecteur personnel." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: Index,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+  return <ClientOnly fallback={<div className="min-h-screen flex items-center justify-center">Chargement de Musique…</div>}><Suspense fallback={<div>Chargement de Musique…</div>}><MusicApp /></Suspense></ClientOnly>;
 }

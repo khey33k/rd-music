@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798445042805,
+      "tag": "0000_import_music_library",
+      "breakpoints": true
+    }
+  ]
+}

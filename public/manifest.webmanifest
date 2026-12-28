@@ -1,0 +1,24 @@
+{
+  "name": "Musique",
+  "short_name": "Musique",
+  "description": "Lecteur de musique inspiré d'Apple Music",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/__l5e/assets-v1/92a71a47-2555-4349-93e2-24a4f96145fc/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/__l5e/assets-v1/2e88684c-0852-4cb1-a1c7-aa37ab56091a/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

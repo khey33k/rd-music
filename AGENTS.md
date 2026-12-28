@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Architecture
+- Keep the imported music experience under `src/music`, lazy-loaded from the TanStack home route; its audio and browser library APIs require client rendering.
+- Use the generated Lovable Cloud client for authentication and synchronization; never reconnect automatically to the source database.
+- Keep private synchronization credentials account-scoped; proxy handlers must validate destinations and caller credentials.

@@ -156,3 +156,377 @@
     color: var(--color-foreground);
   }
 }
+
+
+
+:root {
+  --am-accent: #fa233b;
+  --am-accent-hover: #e31b32;
+  --am-accent-soft: rgba(250, 35, 59, 0.12);
+  --am-bg: #ffffff;
+  --am-bg-elevated: #ffffff;
+  --am-bg-subtle: #f5f5f7;
+  --am-bg-hover: rgba(0, 0, 0, 0.045);
+  --am-bg-active: rgba(0, 0, 0, 0.08);
+  --am-sidebar-bg: rgba(245, 245, 247, 0.78);
+  --am-topbar-bg: rgba(255, 255, 255, 0.84);
+  --am-lcd-bg: rgba(0, 0, 0, 0.045);
+  --am-lcd-border: rgba(0, 0, 0, 0.06);
+  --am-border: rgba(0, 0, 0, 0.08);
+  --am-border-strong: rgba(0, 0, 0, 0.14);
+  --am-text: #1d1d1f;
+  --am-text-secondary: #6e6e73;
+  --am-text-tertiary: #86868b;
+  --am-zebra: rgba(0, 0, 0, 0.025);
+  --am-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.08);
+  --am-shadow-art: 0 10px 26px rgba(0, 0, 0, 0.16);
+  color-scheme: light;
+}
+
+.dark {
+  --am-accent: #fa2d48;
+  --am-accent-hover: #ff3b56;
+  --am-accent-soft: rgba(250, 45, 72, 0.18);
+  --am-bg: #1c1c1e;
+  --am-bg-elevated: #262629;
+  --am-bg-subtle: #242426;
+  --am-bg-hover: rgba(255, 255, 255, 0.065);
+  --am-bg-active: rgba(255, 255, 255, 0.11);
+  --am-sidebar-bg: rgba(34, 34, 37, 0.78);
+  --am-topbar-bg: rgba(30, 30, 33, 0.84);
+  --am-lcd-bg: rgba(255, 255, 255, 0.065);
+  --am-lcd-border: rgba(255, 255, 255, 0.08);
+  --am-border: rgba(255, 255, 255, 0.085);
+  --am-border-strong: rgba(255, 255, 255, 0.16);
+  --am-text: #f5f5f7;
+  --am-text-secondary: #a1a1a6;
+  --am-text-tertiary: #76767c;
+  --am-zebra: rgba(255, 255, 255, 0.028);
+  --am-shadow-card: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --am-shadow-art: 0 12px 32px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+/* True OLED black on iPhone/mobile dark mode like native iOS Apple Music */
+@media (max-width: 767px) {
+  .dark {
+    --am-bg: #000000;
+    --am-bg-elevated: #1c1c1e;
+    --am-bg-subtle: #141416;
+    --am-border: rgba(255, 255, 255, 0.11);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100lvh;
+  margin: 0;
+  padding: 0;
+  background-color: var(--am-bg);
+  color: var(--am-text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+@supports (height: 100lvh) {
+  @media (max-width: 767px) {
+    html,
+    body,
+    #root {
+      height: 100lvh;
+    }
+  }
+}
+
+@media (max-width: 767px) {
+  .am-mobile-pt-root {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+  }
+  .am-mobile-pt-sub {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 46px);
+  }
+}
+
+/* Apple-style Glass Vibrancy */
+.am-glass-sidebar {
+  background: var(--am-sidebar-bg);
+  backdrop-filter: saturate(190%) blur(28px);
+  backdrop-filter: saturate(190%) blur(28px);
+}
+
+.am-glass-topbar {
+  background: var(--am-topbar-bg);
+  backdrop-filter: saturate(190%) blur(24px);
+  backdrop-filter: saturate(190%) blur(24px);
+}
+
+.am-glass-popover {
+  background: var(--am-topbar-bg);
+  backdrop-filter: saturate(200%) blur(32px);
+  backdrop-filter: saturate(200%) blur(32px);
+  border: 1px solid var(--am-border);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+}
+
+/* iOS 26 Liquid Glass Floating Pills (Mini-Player & Bottom Tab Bar) */
+.am-liquid-glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: saturate(220%) blur(32px);
+  backdrop-filter: saturate(220%) blur(32px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dark .am-liquid-glass {
+  background: rgba(34, 34, 38, 0.66);
+  backdrop-filter: saturate(220%) blur(34px);
+  backdrop-filter: saturate(220%) blur(34px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* iOS Thick Translucent Progress Bar (No knob until touched) */
+input[type="range"].am-ios-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].am-ios-scrubber::-webkit-slider-runnable-track {
+  height: 7px;
+  border-radius: 999px;
+}
+input[type="range"].am-ios-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: width 0.15s ease, height 0.15s ease;
+}
+input[type="range"].am-ios-scrubber:active::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -3.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* Subtle Apple Scrollbars & Smooth iOS Momentum Scrolling */
+.am-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.am-scroll:hover {
+  scrollbar-color: var(--am-border-strong) transparent;
+}
+.am-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.am-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.am-scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 999px;
+}
+.am-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: var(--am-border-strong);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Range inputs (Apple Music crisp minimal sliders) */
+input[type="range"].am-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].am-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+}
+input[type="range"].am-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 0.5px solid rgba(0, 0, 0, 0.18);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  margin-top: -4px;
+  transition: transform 0.14s ease;
+}
+input[type="range"].am-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+/* Equalizer Bars Animation */
+@keyframes am-eq-1 {
+  0%, 100% { height: 22%; }
+  50% { height: 92%; }
+}
+@keyframes am-eq-2 {
+  0%, 100% { height: 85%; }
+  45% { height: 25%; }
+}
+@keyframes am-eq-3 {
+  0%, 100% { height: 42%; }
+  55% { height: 100%; }
+}
+@keyframes am-eq-4 {
+  0%, 100% { height: 68%; }
+  40% { height: 18%; }
+}
+
+.am-eq-bar-1 { animation: am-eq-1 0.85s ease-in-out infinite; }
+.am-eq-bar-2 { animation: am-eq-2 0.7s ease-in-out infinite; }
+.am-eq-bar-3 { animation: am-eq-3 0.95s ease-in-out infinite; }
+.am-eq-bar-4 { animation: am-eq-4 0.78s ease-in-out infinite; }
+
+/* Ambient Mesh Drift in Full-Screen Player (GPU composited on small 100px art for 60/120fps) */
+@keyframes am-ambient-drift {
+  0% { transform: scale(1.35) translate3d(0%, 0%, 0); }
+  50% { transform: scale(1.48) translate3d(-3%, 2%, 0); }
+  100% { transform: scale(1.35) translate3d(0%, 0%, 0); }
+}
+
+.am-ambient-bg {
+  animation: am-ambient-drift 28s ease-in-out infinite;
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+/* Official Apple iOS Sheet & View Spring Curves */
+.am-ios-spring {
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes am-view-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.am-view-enter {
+  animation: am-view-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+@keyframes am-fade-scale {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.am-fade-scale {
+  animation: am-fade-scale 0.26s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes am-miniplayer-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.am-miniplayer-enter {
+  animation: am-miniplayer-enter 0.34s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes am-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, 10px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+.am-toast-in {
+  animation: am-toast-in 0.24s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* Smooth Artwork Switch Spring when skipping songs */
+@keyframes am-art-switch {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.am-art-switch {
+  animation: am-art-switch 0.34s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* Soft iOS Right-Edge Fade for Long Titles in Compact Mini-Player */
+.am-text-fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 76%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 76%, transparent 100%);
+}
+
+/* AutoMix Glowing Gradient Shimmer */
+@keyframes am-mix-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(250, 45, 72, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 18px 2px rgba(191, 90, 242, 0.55);
+  }
+}
+
+.am-mix-glow {
+  animation: am-mix-pulse 2.2s ease-in-out infinite;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

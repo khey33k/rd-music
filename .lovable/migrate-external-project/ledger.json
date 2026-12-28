@@ -1,0 +1,103 @@
+{
+  "source": "https://github.com/khey33k/apple-music-web.git",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "src",
+      "outcome": "migrate",
+      "status": "in_progress",
+      "next_action": "Import source interface and audio engine"
+    },
+    {
+      "capability": "schema",
+      "source": "cloudSync.ts",
+      "outcome": "migrate",
+      "status": "in_progress",
+      "next_action": "Create Cloud tables with ownership policies"
+    },
+    {
+      "capability": "records",
+      "source": "Not exported",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Supply sanitized table exports"
+    },
+    {
+      "capability": "auth identities",
+      "source": "Not exported",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Supply users with original IDs and emails; verify first login"
+    },
+    {
+      "capability": "authorization",
+      "source": "cloudSync.ts",
+      "outcome": "migrate",
+      "status": "in_progress",
+      "next_action": "Per-user RLS and contributor ownership"
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "Browser IndexedDB",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Re-import local audio files on this device"
+    },
+    {
+      "capability": "external providers",
+      "source": "iTunes, Deezer, LRCLIB, Telegram, Navidrome, Jellyfin",
+      "outcome": "preserve",
+      "status": "in_progress",
+      "next_action": "Adapt proxy endpoints and verify safe paths"
+    },
+    {
+      "capability": "public endpoints",
+      "source": "Netlify proxy functions",
+      "outcome": "adapt",
+      "status": "in_progress",
+      "next_action": "Implement TanStack routes"
+    },
+    {
+      "capability": "callbacks",
+      "source": "Email auth",
+      "outcome": "migrate",
+      "status": "in_progress",
+      "next_action": "Email confirmation in Cloud"
+    },
+    {
+      "capability": "webhooks",
+      "source": "No handlers detected",
+      "outcome": "none",
+      "status": "not_applicable",
+      "next_action": "None"
+    },
+    {
+      "capability": "schedules",
+      "source": "Client intervals only",
+      "outcome": "preserve",
+      "status": "in_progress",
+      "next_action": "Preserve client timers"
+    },
+    {
+      "capability": "secrets",
+      "source": "User-configured Telegram and media server credentials",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "User config required for private service verification"
+    },
+    {
+      "capability": "cutover",
+      "source": "Netlify",
+      "outcome": "adapt",
+      "status": "pending",
+      "next_action": "Publish after verification; not Git sync"
+    },
+    {
+      "capability": "verification",
+      "source": "Source application",
+      "outcome": "verify",
+      "status": "in_progress",
+      "next_action": "Browser and typecheck"
+    }
+  ]
+}

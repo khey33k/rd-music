@@ -10,33 +10,89 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiDeezerSplatRouteImport } from './routes/api/deezer/$'
+import { Route as ApiItunesSplatRouteImport } from './routes/api/itunes/$'
+import { Route as ApiMediaServerProxyRouteImport } from './routes/api/media-server/proxy'
+import { Route as ApiTelegramStreamRouteImport } from './routes/api/telegram/stream'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDeezerSplatRoute = ApiDeezerSplatRouteImport.update({
+  id: '/api/deezer/$',
+  path: '/api/deezer/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiItunesSplatRoute = ApiItunesSplatRouteImport.update({
+  id: '/api/itunes/$',
+  path: '/api/itunes/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMediaServerProxyRoute = ApiMediaServerProxyRouteImport.update({
+  id: '/api/media-server/proxy',
+  path: '/api/media-server/proxy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelegramStreamRoute = ApiTelegramStreamRouteImport.update({
+  id: '/api/telegram/stream',
+  path: '/api/telegram/stream',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/deezer/$': typeof ApiDeezerSplatRoute
+  '/api/itunes/$': typeof ApiItunesSplatRoute
+  '/api/media-server/proxy': typeof ApiMediaServerProxyRoute
+  '/api/telegram/stream': typeof ApiTelegramStreamRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/deezer/$': typeof ApiDeezerSplatRoute
+  '/api/itunes/$': typeof ApiItunesSplatRoute
+  '/api/media-server/proxy': typeof ApiMediaServerProxyRoute
+  '/api/telegram/stream': typeof ApiTelegramStreamRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/deezer/$': typeof ApiDeezerSplatRoute
+  '/api/itunes/$': typeof ApiItunesSplatRoute
+  '/api/media-server/proxy': typeof ApiMediaServerProxyRoute
+  '/api/telegram/stream': typeof ApiTelegramStreamRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/api/deezer/$'
+    | '/api/itunes/$'
+    | '/api/media-server/proxy'
+    | '/api/telegram/stream'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/api/deezer/$'
+    | '/api/itunes/$'
+    | '/api/media-server/proxy'
+    | '/api/telegram/stream'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/deezer/$'
+    | '/api/itunes/$'
+    | '/api/media-server/proxy'
+    | '/api/telegram/stream'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiDeezerSplatRoute: typeof ApiDeezerSplatRoute
+  ApiItunesSplatRoute: typeof ApiItunesSplatRoute
+  ApiMediaServerProxyRoute: typeof ApiMediaServerProxyRoute
+  ApiTelegramStreamRoute: typeof ApiTelegramStreamRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +104,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/deezer/$': {
+      id: '/api/deezer/$'
+      path: '/api/deezer/$'
+      fullPath: '/api/deezer/$'
+      preLoaderRoute: typeof ApiDeezerSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/itunes/$': {
+      id: '/api/itunes/$'
+      path: '/api/itunes/$'
+      fullPath: '/api/itunes/$'
+      preLoaderRoute: typeof ApiItunesSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/media-server/proxy': {
+      id: '/api/media-server/proxy'
+      path: '/api/media-server/proxy'
+      fullPath: '/api/media-server/proxy'
+      preLoaderRoute: typeof ApiMediaServerProxyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram/stream': {
+      id: '/api/telegram/stream'
+      path: '/api/telegram/stream'
+      fullPath: '/api/telegram/stream'
+      preLoaderRoute: typeof ApiTelegramStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiDeezerSplatRoute: ApiDeezerSplatRoute,
+  ApiItunesSplatRoute: ApiItunesSplatRoute,
+  ApiMediaServerProxyRoute: ApiMediaServerProxyRoute,
+  ApiTelegramStreamRoute: ApiTelegramStreamRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
