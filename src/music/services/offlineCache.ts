@@ -1,5 +1,5 @@
 import type { Track } from '../types/music';
-import { buildTelegramStreamUrl } from './telegramBridge';
+import { buildTelegramStreamUrl, canStreamTelegram } from './telegramBridge';
 
 const CACHE_NAME = 'apple-music-offline-audio-v1';
 const INDEX_KEY = 'am_offline_track_ids_v1';
@@ -32,8 +32,8 @@ export async function downloadTrackForOffline(
 
   let fetchUrl = track.audioUrl;
   if (track.source === 'telegram' && track.telegramFileId) {
-    if (!telegramToken) {
-      throw new Error('Connectez votre token Telegram pour télécharger ce morceau.');
+    if (!canStreamTelegram(telegramToken)) {
+      throw new Error('Connectez-vous à Synchro Cloud pour télécharger ce morceau.');
     }
     fetchUrl = buildTelegramStreamUrl(telegramToken, track.telegramFileId);
   }

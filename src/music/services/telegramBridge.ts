@@ -1,3 +1,4 @@
+import { supabase } from './supabaseClient';
 import type { TelegramBotConfig, TelegramChannelRef, Track } from '../types/music';
 import { generateFallbackArtwork } from '../utils/format';
 import { cleanMetadataNoise } from './itunesApi';
@@ -78,8 +79,24 @@ export function saveTelegramTracks(tracks: Track[]): void {
  * Served locally by Vite middleware and in production by Netlify Functions (netlify/functions/telegram-stream.mts)
  * with proper audio MIME types (audio/mpeg, audio/flac, audio/mp4) & HTTP Range support for Safari/iOS.
  */
-export function buildTelegramStreamUrl(token: string, fileId: string): string {
-  return `/api/telegram/stream?token=${encodeURIComponent(token.trim())}&file_id=${encodeURIComponent(fileId)}`;
+let cloudAccessToken = '';
+if (typeof window !== 'undefined') {
+  void supabase.auth.getSession().then(({ data }) => { cloudAccessToken = data.session?.access_token ?? ''; });
+  supabase.auth.onAuthStateChange((_event, session) => { cloudAccessToken = session?.access_token ?? ''; });
+}
+
+/** A catalogue track can be played with the account's own bot, or by any signed-in account through the catalogue. */
+export function canStreamTelegram(token: string | undefined): boolean {
+  return Boolean(token?.trim() || cloudAccessToken);
+}
+
+export function buildTelegramStreamUrl(token: string | undefined, fileId: string): string {
+  const clean = token?.trim();
+  if (!clean) {
+    // No bot of their own: the server plays the track for the signed-in listener without revealing the bot key.
+    return `/api/telegram/stream?auth=${encodeURIComponent(cloudAccessToken)}&file_id=${encodeURIComponent(fileId)}`;
+  }
+  return `/api/telegram/stream?token=${encodeURIComponent(clean)}&file_id=${encodeURIComponent(fileId)}`;
 }
 
 /**

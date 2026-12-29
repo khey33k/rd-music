@@ -42,6 +42,7 @@ import {
 } from '../services/mediaServerApi';
 import {
   buildTelegramStreamUrl,
+  canStreamTelegram,
   enrichTelegramTracksMetadata,
   loadTelegramConfig,
   loadTelegramTracks,
@@ -1693,7 +1694,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     const cached = preResolvedUrlsRef.current.get(track.id);
     if (cached) return cached;
     if (track.source === 'telegram' && track.telegramFileId) {
-      return telegramTokenRef.current
+      return canStreamTelegram(telegramTokenRef.current)
         ? buildTelegramStreamUrl(telegramTokenRef.current, track.telegramFileId)
         : null;
     }
@@ -2079,7 +2080,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       if (cachedOffline && preloadedTrackIdRef.current === nextT.id) {
         standby.src = cachedOffline;
         standby.load();
-      } else if (nextT.source === 'telegram' && nextT.telegramFileId && telegramTokenRef.current) {
+      } else if (nextT.source === 'telegram' && nextT.telegramFileId && canStreamTelegram(telegramTokenRef.current)) {
         standby.src = buildTelegramStreamUrl(telegramTokenRef.current, nextT.telegramFileId);
         standby.load();
       } else if (nextT.audioUrl) {
@@ -2488,7 +2489,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           if (lastTrackIdRef.current !== currentTrack.id) return;
           if (offlineUrl) {
             playResolvedUrl(offlineUrl);
-          } else if (currentTrack.source === 'telegram' && currentTrack.telegramFileId && telegramConfig.token) {
+          } else if (currentTrack.source === 'telegram' && currentTrack.telegramFileId && canStreamTelegram(telegramConfig.token)) {
             playResolvedUrl(buildTelegramStreamUrl(telegramConfig.token, currentTrack.telegramFileId));
           } else if (currentTrack.audioUrl) {
             playResolvedUrl(currentTrack.audioUrl);
@@ -2496,10 +2497,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         });
       }
     } else if (currentTrack.source === 'telegram' && currentTrack.telegramFileId) {
-      if (!telegramConfig.token) {
+      if (!canStreamTelegram(telegramConfig.token)) {
         setIsLoadingAudio(false);
         setIsPlaying(false);
-        showToast('Connectez votre token dans l’onglet Bot Telegram pour lire vos sons.');
+        showToast('Connectez-vous à Synchro Cloud pour écouter ce morceau.');
         return;
       }
       // Synchronous streaming URL preserves Safari/iOS click gesture & returns proper audio/mpeg MIME type
@@ -2606,8 +2607,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       // Ensure src is populated (e.g. if token was entered after selecting track)
       if (!audio.src || audio.src === window.location.href) {
         if (currentTrack.source === 'telegram' && currentTrack.telegramFileId) {
-          if (!telegramConfig.token) {
-            showToast('Connectez votre token dans l’onglet Bot Telegram pour lire vos sons.');
+          if (!canStreamTelegram(telegramConfig.token)) {
+            showToast('Connectez-vous à Synchro Cloud pour écouter ce morceau.');
             return;
           }
           audio.src = buildTelegramStreamUrl(telegramConfig.token, currentTrack.telegramFileId);

@@ -33,3 +33,4 @@ use the editor.
 - Keep the imported music experience under `src/music`, lazy-loaded from the TanStack home route; its audio and browser library APIs require client rendering.
 - Use the generated Lovable Cloud client for authentication and synchronization; never reconnect automatically to the source database.
 - Keep private synchronization credentials account-scoped; proxy handlers must validate destinations and caller credentials.
+- Listeners without their own bot stream catalogue tracks through the server route, which resolves the contributor's bot key server-side; never send that key to another account.
