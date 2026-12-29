@@ -1,0 +1,2 @@
+ALTER TABLE public.user_catalog_config ADD COLUMN IF NOT EXISTS media_server_origin text;
+COMMENT ON COLUMN public.user_catalog_config.media_server_origin IS 'Only destination the media relay may contact for this account (https origin of the account''s own music server).';

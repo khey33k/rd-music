@@ -71,17 +71,20 @@ export type Database = {
       }
       user_catalog_config: {
         Row: {
+          media_server_origin: string | null
           telegram_config: NonNullable<Json>
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          media_server_origin?: string | null
           telegram_config?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
         Update: {
+          media_server_origin?: string | null
           telegram_config?: NonNullable<Json>
           updated_at?: string
           user_id?: string

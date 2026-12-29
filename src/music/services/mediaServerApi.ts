@@ -51,6 +51,20 @@ function getProxyBase(config: MediaServerConfig): string | null {
   return null;
 }
 
+let registeredRelay = '';
+
+/** Saves the user's own server in their account: the relay refuses every other destination. */
+async function registerRelayServer(userId: string, targetUrl: string): Promise<void> {
+  const origin = new URL(targetUrl).origin;
+  const key = `${userId}|${origin}`;
+  if (registeredRelay === key) return;
+  const { error } = await supabase
+    .from('user_catalog_config')
+    .upsert({ user_id: userId, media_server_origin: origin }, { onConflict: 'user_id' });
+  if (error) throw new Error("Impossible d'enregistrer votre serveur de musique dans votre compte.");
+  registeredRelay = key;
+}
+
 function maybeProxyUrl(config: MediaServerConfig, targetUrl: string, forceDirect = false): string {
   if (forceDirect) return targetUrl;
   const proxyBase = getProxyBase(config);
@@ -104,6 +118,7 @@ async function smartServerFetch(
         const { data } = await supabase.auth.getSession();
         if (!data.session) throw new Error('Connectez-vous à Synchro Cloud pour utiliser le relais.');
         proxyHeaders['Authorization'] = `Bearer ${data.session.access_token}`;
+        await registerRelayServer(data.session.user.id, targetUrl);
       }
       if (options?.headers?.['Content-Type']) {
         proxyHeaders['Content-Type'] = options.headers['Content-Type'];
