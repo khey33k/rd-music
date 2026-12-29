@@ -150,7 +150,7 @@ function AppShell() {
 
   return (
     <div
-      className="fixed inset-0 w-full h-[100lvh] md:h-full overflow-hidden bg-[var(--am-bg)]"
+      className="fixed inset-0 w-full h-full overflow-hidden bg-[var(--am-bg)]"
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
