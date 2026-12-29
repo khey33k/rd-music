@@ -44,7 +44,7 @@ interface SharedConfigRow {
 }
 
 export interface CloudLibrarySnapshot {
-  /** Shared across all authenticated accounts */
+  /** Private to the account that added them */
   tracks: Track[];
   /** Shared streaming bot config across all authenticated accounts */
   telegramConfig: Partial<TelegramBotConfig> | null;
@@ -121,13 +121,14 @@ function rowToPlaylist(r: CloudPlaylistRow): Playlist {
 }
 
 export async function fetchCloudLibrary(userId: string): Promise<CloudLibrarySnapshot> {
-  // 1. Fetch SHARED catalog of tracks (paginated in batches of 1000)
+  // 1. Fetch this account's own catalog of tracks (paginated in batches of 1000)
   const allTrackRows: SharedTrackRow[] = [];
   const pageSize = 1000;
   for (let from = 0; ; ) {
     const { data, error } = await supabase
       .from('shared_tracks')
       .select('*')
+      .eq('added_by', userId)
       .order('added_at', { ascending: false }).order('track_id')
       .range(from, from + pageSize - 1);
 
@@ -169,20 +170,17 @@ export async function fetchCloudLibrary(userId: string): Promise<CloudLibrarySna
   };
 }
 
-/** Upsert tracks into the SHARED catalog visible to all signed-in accounts */
+/** Upsert tracks into the account's own catalog (private to the account that added them) */
 export async function pushSharedTracks(userId: string, tracks: Track[]): Promise<void> {
   const syncable = tracks.filter((t) => t.source === 'telegram' && t.telegramFileId);
   const chunkSize = 150;
   for (let i = 0; i < syncable.length; i += chunkSize) {
     const candidates = syncable.slice(i, i + chunkSize);
-    const { data: existing, error: readError } = await supabase.from('shared_tracks').select('track_id,added_by').in('track_id', candidates.map(t => t.id));
-    if (readError) throw new Error(readError.message);
-    const owners = new Map((existing || []).map(row => [row.track_id, row.added_by]));
-    const chunk = candidates.filter(t => !owners.has(t.id) || owners.get(t.id) === userId).map(t => trackToSharedRow(userId, t));
-    if (!chunk.length) continue;
+    // Each account owns its own copy of a track: rows of other accounts are neither read nor touched.
+    const chunk = candidates.map(t => trackToSharedRow(userId, t));
     const { error } = await supabase
       .from('shared_tracks')
-      .upsert(chunk, { onConflict: 'track_id' });
+      .upsert(chunk, { onConflict: 'added_by,track_id' });
     if (error) throw new Error(error.message);
   }
 }
