@@ -18,14 +18,21 @@ import {
 } from 'lucide-react';
 import type { Track } from '../types/music';
 import { useMusic } from '../context/MusicContext';
+import { stripFeaturing } from '../services/metadataEnricher';
 
 interface TrackMenuProps {
   track: Track;
   playlistId?: (string) | undefined;
   compact?: (boolean) | undefined;
+  triggerClassName?: (string) | undefined;
 }
 
-export function TrackMenu({ track, playlistId, compact = false }: TrackMenuProps) {
+export function TrackMenu({
+  track,
+  playlistId,
+  compact = false,
+  triggerClassName,
+}: TrackMenuProps) {
   const [open, setOpen] = useState(false);
   const [showPlaylists, setShowPlaylists] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number; openUp: boolean }>({
@@ -54,6 +61,8 @@ export function TrackMenu({ track, playlistId, compact = false }: TrackMenuProps
     downloadTrackOffline,
     deleteOfflineTrack,
     setEditingTrack,
+    setNowPlayingOpen,
+    allLibraryTracks,
     navigate,
   } = useMusic();
 
@@ -125,9 +134,12 @@ export function TrackMenu({ track, playlistId, compact = false }: TrackMenuProps
           setShowPlaylists(false);
         }}
         title="Plus d'options"
-        className={`flex items-center justify-center rounded-full transition-colors cursor-pointer ${
-          compact ? 'w-7 h-7' : 'w-8 h-8'
-        } hover:bg-[var(--am-bg-active)] text-[var(--am-accent)]`}
+        className={
+          triggerClassName ||
+          `flex items-center justify-center rounded-full transition-colors cursor-pointer ${
+            compact ? 'w-7 h-7' : 'w-8 h-8'
+          } hover:bg-[var(--am-bg-active)] text-[var(--am-accent)]`
+        }
       >
         <MoreHorizontal className="w-4 h-4" />
       </button>
@@ -278,14 +290,36 @@ export function TrackMenu({ track, playlistId, compact = false }: TrackMenuProps
             </div>
           )}
 
-          {(track.albumId || track.artist) && (
+          {(track.albumId || track.album || track.artist) && (
             <>
               <div className="my-1 border-t border-[var(--am-border)]" />
-              {track.albumId && (
+              {(track.albumId || track.album) && (
                 <button
                   type="button"
                   onClick={() => {
-                    navigate({ section: 'album_detail', albumId: track.albumId });
+                    setNowPlayingOpen(false);
+                    if (track.albumId) {
+                      navigate({ section: 'album_detail', albumId: track.albumId });
+                    } else if (track.album) {
+                      const matchingTracks = allLibraryTracks
+                        .filter((t) => t.album.toLowerCase() === track.album.toLowerCase())
+                        .sort((a, b) => (a.trackNumber || 999) - (b.trackNumber || 999));
+                      navigate({
+                        section: 'album_detail',
+                        albumId: `lib-album-${encodeURIComponent(track.album.toLowerCase())}`,
+                        albumPreview: {
+                          id: `lib-album-${encodeURIComponent(track.album.toLowerCase())}`,
+                          title: track.album,
+                          artist: stripFeaturing(track.artist) || track.artist,
+                          artworkUrl: track.artworkUrl,
+                          genre: track.genre,
+                          releaseYear: track.releaseYear,
+                          source: track.source,
+                          trackCount: matchingTracks.length || 1,
+                          tracks: matchingTracks.length > 0 ? matchingTracks : [track],
+                        },
+                      });
+                    }
                     setOpen(false);
                   }}
                   className="w-full px-3 py-2 flex items-center gap-2.5 hover:bg-[var(--am-bg-hover)] text-left"
@@ -297,7 +331,11 @@ export function TrackMenu({ track, playlistId, compact = false }: TrackMenuProps
               <button
                 type="button"
                 onClick={() => {
-                  navigate({ section: 'artist_detail', artistName: track.artist });
+                  setNowPlayingOpen(false);
+                  navigate({
+                    section: 'artist_detail',
+                    artistName: stripFeaturing(track.artist) || track.artist,
+                  });
                   setOpen(false);
                 }}
                 className="w-full px-3 py-2 flex items-center gap-2.5 hover:bg-[var(--am-bg-hover)] text-left"

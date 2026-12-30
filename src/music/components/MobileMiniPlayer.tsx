@@ -21,6 +21,8 @@ const LIBRARY_SECTIONS: NavSection[] = [
   'albums',
   'songs',
   'favorites',
+  'offline',
+  'playlists',
   'local',
   'telegram',
   'server',
@@ -41,6 +43,7 @@ export function MobileMiniPlayer() {
     setNowPlayingOpen,
     mobileDockCollapsed,
     setMobileDockCollapsed,
+    triggerScrollTop,
     isMixingNow,
     mixingNextTrack,
   } = useMusic();
@@ -304,7 +307,16 @@ export function MobileMiniPlayer() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => navigate({ section: tab.section })}
+                onClick={() => {
+                  if (tab.section === nav.section) {
+                    triggerScrollTop();
+                    if (tab.section === 'search') {
+                      setTimeout(() => document.getElementById('am-search-view-input')?.focus(), 60);
+                    }
+                  } else {
+                    navigate({ section: tab.section });
+                  }
+                }}
                 className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-full transition-all duration-200 select-none ${
                   tab.active
                     ? 'bg-black/[0.08] dark:bg-white/[0.15] text-[var(--am-accent)] scale-100'

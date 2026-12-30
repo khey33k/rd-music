@@ -13,6 +13,7 @@ import { useMusic } from '../context/MusicContext';
 import { formatTime } from '../utils/format';
 import { EqualizerBars } from './EqualizerBars';
 import { TrackMenu } from './TrackMenu';
+import { stripFeaturing } from '../services/metadataEnricher';
 
 interface TrackRowProps {
   track: Track;
@@ -252,7 +253,10 @@ export function TrackRow({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              navigate({ section: 'artist_detail', artistName: track.artist });
+              navigate({
+                section: 'artist_detail',
+                artistName: stripFeaturing(track.artist) || track.artist,
+              });
             }}
             className="text-[12.5px] text-[var(--am-text-secondary)] hover:underline truncate max-w-full block text-left"
           >

@@ -13,6 +13,7 @@ import { SearchView } from './views/SearchView';
 import {
   LibraryAlbumsView,
   LibraryArtistsView,
+  LibraryPlaylistsView,
   LibrarySongsView,
   LocalFilesView,
   PlaylistDetailView,
@@ -41,6 +42,8 @@ const SECTION_TITLES: Record<string, string> = {
   albums: 'Albums',
   songs: 'Morceaux',
   favorites: 'Favoris',
+  offline: 'Téléchargés',
+  playlists: 'Playlists',
   local: 'Fichiers locaux',
   telegram: 'Synchronisation',
   server: 'Serveur',
@@ -55,12 +58,14 @@ function AppShell() {
     goBack,
     canGoBack,
     navigate,
+    playlists,
     handleImportFiles,
     toastMessage,
     nowPlayingOpen,
     setMobileDockCollapsed,
     mobileScrollPastHeader,
     setMobileScrollPastHeader,
+    scrollTopSeq,
   } = useMusic();
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
@@ -74,6 +79,12 @@ function AppShell() {
     setMobileDockCollapsed(false);
     setMobileScrollPastHeader(false);
   }, [viewKey, setMobileDockCollapsed, setMobileScrollPastHeader]);
+
+  useEffect(() => {
+    if (scrollTopSeq > 0) {
+      mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [scrollTopSeq]);
 
   const handleMainScroll = (e: React.UIEvent<HTMLElement>) => {
     const el = e.currentTarget;
@@ -101,6 +112,8 @@ function AppShell() {
       ? nav.albumPreview.title
       : nav.section === 'artist_detail' && nav.artistName
       ? nav.artistName
+      : nav.section === 'playlist' && nav.playlistId
+      ? playlists.find((p) => p.id === nav.playlistId)?.name || 'Playlist'
       : SECTION_TITLES[nav.section] || 'Musique';
 
   const renderMainView = () => {
@@ -123,6 +136,10 @@ function AppShell() {
         return <LibrarySongsView mode="songs" />;
       case 'favorites':
         return <LibrarySongsView mode="favorites" />;
+      case 'offline':
+        return <LibrarySongsView mode="offline" />;
+      case 'playlists':
+        return <LibraryPlaylistsView />;
       case 'albums':
         return <LibraryAlbumsView />;
       case 'artists':

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDownCircle,
   Clock,
   Cloud,
   Compass,
@@ -44,6 +45,7 @@ export function Sidebar() {
     mediaServerConfig,
     serverAlbums,
     favoriteIds,
+    offlineIds,
     audioSettings,
     setAudioSettingsOpen,
     cloudUser,
@@ -55,6 +57,25 @@ export function Sidebar() {
   const [creatingPlaylist, setCreatingPlaylist] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!settingsMenuOpen) return;
+    const onOutside = (e: Event) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
+        setSettingsMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSettingsMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onOutside, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onOutside, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [settingsMenuOpen]);
 
   const handleCreatePlaylist = (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,6 +111,16 @@ export function Sidebar() {
       icon: <Heart className="w-[17px] h-[17px]" />,
       badge: favoriteIds.size > 0 ? favoriteIds.size : undefined,
     },
+    ...(offlineIds.size > 0
+      ? [
+          {
+            id: 'offline' as NavSection,
+            label: 'Téléchargés',
+            icon: <ArrowDownCircle className="w-[17px] h-[17px]" />,
+            badge: offlineIds.size,
+          },
+        ]
+      : []),
   ];
 
   const sidebarContent = (
@@ -127,7 +158,7 @@ export function Sidebar() {
         <div className="relative flex items-center">
           <Search className="w-3.5 h-3.5 text-[var(--am-text-tertiary)] absolute left-2.5 pointer-events-none" />
           <input
-            id="am-global-search-input"
+            id="am-sidebar-search-input"
             type="text"
             value={searchQuery}
             onFocus={() => {
@@ -311,7 +342,7 @@ export function Sidebar() {
         </button>
 
         {/* Discreet Settings Popover for Sync / Local / Server */}
-        <div className="relative">
+        <div ref={settingsRef} className="relative">
           <button
             type="button"
             onClick={() => setSettingsMenuOpen((v) => !v)}

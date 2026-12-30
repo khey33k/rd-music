@@ -8,7 +8,6 @@ import {
   Loader2,
   MessageSquareQuote,
   Moon,
-  MoreHorizontal,
   Pause,
   Play,
   Repeat,
@@ -58,6 +57,15 @@ import { formatRemaining, formatTime } from '../utils/format';
 import { upgradeArtwork } from '../services/itunesApi';
 import { AppleScrubber } from './AppleScrubber';
 import { LyricShareModal } from './LyricShareModal';
+import { TrackMenu } from './TrackMenu';
+import { stripFeaturing } from '../services/metadataEnricher';
+
+function cleanTrackTitleForLyrics(title: string): string {
+  return title
+    .replace(/\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring|clip\s+officiel|official\s+video|audio|lyrics?|paroles?|prod\.?)[^\)\]]*[\)\]]/gi, '')
+    .replace(/\s*-\s*(?:clip\s+officiel|official\s+video|audio)$/gi, '')
+    .trim();
+}
 
 interface LyricLine {
   time: number | null;
@@ -172,47 +180,80 @@ export function NowPlayingOverlay() {
     }
   }, [nowPlayingOpen, lyricsOpen]);
 
-  // Fetch synced or plain lyrics from lrclib.net when track changes
+  // Fetch synced or plain lyrics from lrclib.net when track changes (with cleaned title/artist fallback!)
   useEffect(() => {
     if (!nowPlayingOpen || !currentTrack) return;
     let cancelled = false;
+    const controller = new AbortController();
     setLyrics([]);
     setSelectingLyrics(false);
     setSelectedLyricIndices([]);
     setLyricsLoading(true);
 
-    const url = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(
-      currentTrack.artist
-    )}&track_name=${encodeURIComponent(currentTrack.title)}`;
+    const applyLyricsData = (
+      data: { syncedLyrics?: (string) | undefined; plainLyrics?: (string) | undefined } | null
+    ): boolean => {
+      if (data?.syncedLyrics) {
+        setLyrics(parseLrc(data.syncedLyrics));
+        return true;
+      }
+      if (data?.plainLyrics) {
+        setLyrics(
+          data.plainLyrics
+            .split('\n')
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .map((text) => ({ time: null, text }))
+        );
+        return true;
+      }
+      return false;
+    };
 
-    fetch(url)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { syncedLyrics?: (string) | undefined; plainLyrics?: (string) | undefined } | null) => {
+    const fetchLrc = async (artist: string, title: string) => {
+      const url = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(
+        artist
+      )}&track_name=${encodeURIComponent(title)}`;
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return null;
+      return (await res.json()) as {
+        syncedLyrics?: (string) | undefined;
+        plainLyrics?: (string) | undefined;
+      } | null;
+    };
+
+    (async () => {
+      try {
+        const primary = await fetchLrc(currentTrack.artist, currentTrack.title);
         if (cancelled) return;
-        if (data?.syncedLyrics) {
-          setLyrics(parseLrc(data.syncedLyrics));
-        } else if (data?.plainLyrics) {
-          setLyrics(
-            data.plainLyrics
-              .split('\n')
-              .map((l) => l.trim())
-              .filter(Boolean)
-              .map((text) => ({ time: null, text }))
-          );
-        } else {
-          setLyrics([]);
+        if (applyLyricsData(primary)) {
+          setLyricsLoading(false);
+          return;
         }
+        // Fallback: strip "(feat. ...)", "[Clip Officiel]" and secondary artists
+        const cleanedArtist = stripFeaturing(currentTrack.artist) || currentTrack.artist;
+        const cleanedTitle = cleanTrackTitleForLyrics(currentTrack.title) || currentTrack.title;
+        if (cleanedArtist !== currentTrack.artist || cleanedTitle !== currentTrack.title) {
+          const fallback = await fetchLrc(cleanedArtist, cleanedTitle);
+          if (cancelled) return;
+          if (applyLyricsData(fallback)) {
+            setLyricsLoading(false);
+            return;
+          }
+        }
+        setLyrics([]);
         setLyricsLoading(false);
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) {
           setLyrics([]);
           setLyricsLoading(false);
         }
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [nowPlayingOpen, currentTrack?.id]);
 
@@ -647,7 +688,10 @@ export function NowPlayingOverlay() {
                       type="button"
                       onClick={() => {
                         setNowPlayingOpen(false);
-                        navigate({ section: 'artist_detail', artistName: currentTrack.artist });
+                        navigate({
+                          section: 'artist_detail',
+                          artistName: stripFeaturing(currentTrack.artist) || currentTrack.artist,
+                        });
                       }}
                       className="text-[19px] text-white/65 truncate block text-left leading-snug active:opacity-70"
                     >
@@ -668,14 +712,10 @@ export function NowPlayingOverlay() {
                         }`}
                       />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setMobileMode('queue')}
-                      aria-label="Options et file"
-                      className="w-8 h-8 rounded-full bg-white/14 flex items-center justify-center text-white/90 active:scale-90 transition-transform"
-                    >
-                      <MoreHorizontal className="w-4 h-4" />
-                    </button>
+                    <TrackMenu
+                      track={currentTrack}
+                      triggerClassName="w-8 h-8 rounded-full bg-white/14 flex items-center justify-center text-white/90 active:scale-90 transition-transform cursor-pointer"
+                    />
                   </div>
                 </div>
 
@@ -966,18 +1006,36 @@ export function NowPlayingOverlay() {
                   <h2 className="text-[22px] font-bold tracking-[-0.02em] truncate leading-tight">
                     {currentTrack.title}
                   </h2>
-                  <p className="text-[16px] text-white/70 truncate mt-0.5">{currentTrack.artist}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNowPlayingOpen(false);
+                      navigate({
+                        section: 'artist_detail',
+                        artistName: stripFeaturing(currentTrack.artist) || currentTrack.artist,
+                      });
+                    }}
+                    className="text-[16px] text-white/70 hover:text-white hover:underline truncate mt-0.5 block text-left cursor-pointer"
+                  >
+                    {currentTrack.artist}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => toggleFavorite(currentTrack)}
-                  className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/20 flex items-center justify-center shrink-0 cursor-pointer transition-all active:scale-90"
-                  aria-label="Favori"
-                >
-                  <Heart
-                    className={`w-5 h-5 ${isFav ? 'text-[#FA2D48] fill-[#FA2D48]' : 'text-white/85'}`}
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(currentTrack)}
+                    className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/20 flex items-center justify-center shrink-0 cursor-pointer transition-all active:scale-90"
+                    aria-label="Favori"
+                  >
+                    <Heart
+                      className={`w-5 h-5 ${isFav ? 'text-[#FA2D48] fill-[#FA2D48]' : 'text-white/85'}`}
+                    />
+                  </button>
+                  <TrackMenu
+                    track={currentTrack}
+                    triggerClassName="w-10 h-10 rounded-full bg-white/12 hover:bg-white/20 flex items-center justify-center shrink-0 text-white/85 cursor-pointer transition-all active:scale-90"
                   />
-                </button>
+                </div>
               </div>
 
               <div className="w-full mt-5">

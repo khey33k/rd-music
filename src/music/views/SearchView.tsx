@@ -31,6 +31,7 @@ export function SearchView() {
 
   const [activeTab, setActiveTab] = useState<SearchTab>('top');
   const [showAllSongsInline, setShowAllSongsInline] = useState(false);
+  const [songsTabLimit, setSongsTabLimit] = useState(50);
 
   const trimmed = searchQuery.trim();
   const q = norm(trimmed);
@@ -39,6 +40,7 @@ export function SearchView() {
   useEffect(() => {
     setActiveTab('top');
     setShowAllSongsInline(false);
+    setSongsTabLimit(50);
   }, [q]);
 
   const allAlbums = useMemo(() => groupTracksIntoAlbums(allLibraryTracks), [allLibraryTracks]);
@@ -161,7 +163,7 @@ export function SearchView() {
         <div className="relative max-w-2xl">
           <SearchIcon className="w-4 h-4 text-[var(--am-text-tertiary)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
-            id="am-global-search-input"
+            id="am-search-view-input"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -281,7 +283,7 @@ export function SearchView() {
             )}
           </div>
           <div className="space-y-0.5">
-            {matchedTracks.map((track, idx) => (
+            {matchedTracks.slice(0, songsTabLimit).map((track, idx) => (
               <TrackRow
                 key={track.id}
                 track={track}
@@ -291,6 +293,17 @@ export function SearchView() {
               />
             ))}
           </div>
+          {matchedTracks.length > songsTabLimit && (
+            <div className="pt-4 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setSongsTabLimit((n) => n + 50)}
+                className="px-5 py-2 rounded-full bg-[var(--am-bg-subtle)] hover:bg-[var(--am-bg-active)] border border-[var(--am-border)] text-[13px] font-semibold text-[var(--am-accent)] cursor-pointer"
+              >
+                Afficher plus ({matchedTracks.length - songsTabLimit} restants)
+              </button>
+            </div>
+          )}
         </section>
       ) : activeTab === 'albums' ? (
         /* Full Albums Tab */

@@ -22,6 +22,7 @@ import {
 import { useMusic } from '../context/MusicContext';
 import { formatRemaining, formatTime } from '../utils/format';
 import { TrackMenu } from './TrackMenu';
+import { stripFeaturing } from '../services/metadataEnricher';
 
 export function TopPlayerBar() {
   const {
@@ -202,7 +203,12 @@ export function TopPlayerBar() {
               <div className="flex items-center justify-center gap-1 text-[11.5px] text-[var(--am-text-secondary)] truncate leading-tight">
                 <button
                   type="button"
-                  onClick={() => navigate({ section: 'artist_detail', artistName: currentTrack.artist })}
+                  onClick={() =>
+                    navigate({
+                      section: 'artist_detail',
+                      artistName: stripFeaturing(currentTrack.artist) || currentTrack.artist,
+                    })
+                  }
                   className="hover:underline truncate cursor-pointer"
                 >
                   {currentTrack.artist}
