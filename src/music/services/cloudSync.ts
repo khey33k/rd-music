@@ -92,6 +92,7 @@ function rowToTrack(r: SharedTrackRow): Track {
     trackNumber: r.track_number ?? undefined,
     explicit: Boolean(r.explicit),
     addedAt: Number(r.added_at) || Date.now(),
+    addedBy: r.added_by || undefined,
   };
 }
 

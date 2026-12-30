@@ -49,3 +49,21 @@ export function generateFallbackArtwork(seed: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><path fill="rgba(255,255,255,0.88)" d="M196 76v104.5c0 16.2-11.2 27.6-27.8 29.4-15.2 1.7-28.4-6.6-30-19.5-1.6-13.2 9.1-24.4 24.4-26.2 6.8-.8 12.8.5 17.6 3.1v-54.6l-68 15.2v74.8c0 16.2-11.2 27.6-27.8 29.4-15.2 1.7-28.4-6.6-30-19.5-1.6-13.2 9.1-24.4 24.4-26.2 6.8-.8 12.8.5 17.6 3.1V101.6c0-7 4.7-13 11.7-14.6l73.5-17.2c8.1-1.9 14.4 2.5 14.4 6.2z"/></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
+
+/** Sanitizes user-supplied image/audio URLs to block javascript:, vbscript:, and HTML data URLs */
+export function sanitizeMediaUrl(raw: string | undefined, fallback = ''): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('/')) return trimmed;
+  if (/^blob:/i.test(trimmed)) return trimmed;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);/i.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    // invalid URL
+  }
+  return fallback;
+}

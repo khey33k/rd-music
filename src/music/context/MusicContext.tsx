@@ -55,7 +55,7 @@ import {
   verifyTelegramBot,
   type BotScanProgress,
 } from '../services/telegramBridge';
-import { PLAYLIST_GRADIENTS } from '../utils/format';
+import { PLAYLIST_GRADIENTS, sanitizeMediaUrl } from '../utils/format';
 import { supabase } from '../services/supabaseClient';
 import {
   deletePersonalPlaylist,
@@ -679,6 +679,11 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const importLibraryBackup = useCallback(
     async (file: File): Promise<{ ok: boolean; message: string }> => {
       try {
+        if (file.size > 25 * 1024 * 1024) {
+          const msg = 'Fichier trop volumineux (25 Mo max).';
+          showToast(msg);
+          return { ok: false, message: msg };
+        }
         const text = await file.text();
         const data = JSON.parse(text) as {
           telegramTracks?: (Track[]) | undefined;
@@ -688,11 +693,26 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           telegramConfig?: (Partial<TelegramBotConfig>) | undefined;
         };
 
+        const sanitizeImportedTrack = (raw: Track): Track | null => {
+          if (!raw || typeof raw.id !== 'string' || typeof raw.title !== 'string') return null;
+          return {
+            ...raw,
+            id: raw.id.slice(0, 200),
+            title: raw.title.slice(0, 300),
+            artist: (typeof raw.artist === 'string' ? raw.artist : 'Artiste inconnu').slice(0, 300),
+            album: (typeof raw.album === 'string' ? raw.album : '').slice(0, 300),
+            artworkUrl: sanitizeMediaUrl(raw.artworkUrl),
+            audioUrl: sanitizeMediaUrl(raw.audioUrl),
+          };
+        };
+
         let addedTg = 0;
         if (Array.isArray(data.telegramTracks)) {
           setTelegramTracks((prev) => {
             const map = new Map(prev.map((t) => [t.id, t]));
-            for (const t of data.telegramTracks!) {
+            for (const raw of data.telegramTracks!.slice(0, 15000)) {
+              const t = sanitizeImportedTrack(raw);
+              if (!t) continue;
               if (!map.has(t.id)) addedTg++;
               map.set(t.id, t);
             }
@@ -707,7 +727,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(data.savedTracks)) {
           setSavedTracks((prev) => {
             const map = new Map(prev.map((t) => [t.id, t]));
-            for (const t of data.savedTracks!) map.set(t.id, t);
+            for (const raw of data.savedTracks!.slice(0, 15000)) {
+              const t = sanitizeImportedTrack(raw);
+              if (t) map.set(t.id, t);
+            }
             return Array.from(map.values());
           });
         }
@@ -715,21 +738,38 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(data.playlists)) {
           setPlaylists((prev) => {
             const map = new Map(prev.map((p) => [p.id, p]));
-            for (const p of data.playlists!) map.set(p.id, p);
+            for (const p of data.playlists!.slice(0, 500)) {
+              if (!p || typeof p.id !== 'string' || typeof p.name !== 'string') continue;
+              map.set(p.id, {
+                ...p,
+                name: p.name.slice(0, 120),
+                description: (typeof p.description === 'string' ? p.description : '').slice(0, 500),
+                coverUrl: sanitizeMediaUrl(p.coverUrl) || undefined,
+                trackIds: Array.isArray(p.trackIds)
+                  ? p.trackIds.filter((id): id is string => typeof id === 'string')
+                  : [],
+              });
+            }
             return Array.from(map.values());
           });
         }
 
         if (Array.isArray(data.favoriteIds)) {
-          setFavoriteIdsArr((prev) => Array.from(new Set([...data.favoriteIds!, ...prev])));
+          const safeFavs = data.favoriteIds.filter((id): id is string => typeof id === 'string');
+          setFavoriteIdsArr((prev) => Array.from(new Set([...safeFavs, ...prev])));
         }
 
-        if (data.telegramConfig) {
+        if (data.telegramConfig && typeof data.telegramConfig === 'object') {
+          const importedToken =
+            typeof data.telegramConfig.token === 'string' &&
+            /^\d+:[A-Za-z0-9_-]{20,}$/.test(data.telegramConfig.token.trim())
+              ? data.telegramConfig.token.trim()
+              : '';
           setTelegramConfig((prev) => {
             const next: TelegramBotConfig = {
               ...prev,
               ...data.telegramConfig,
-              token: data.telegramConfig?.token || prev.token,
+              token: importedToken || prev.token,
             };
             saveTelegramConfig(next);
             return next;

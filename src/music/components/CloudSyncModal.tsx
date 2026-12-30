@@ -3,14 +3,35 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
+  Eye,
+  EyeOff,
   Loader2,
+  Lock,
   LogOut,
   Mail,
-  Lock,
   RefreshCw,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { useMusic } from '../context/MusicContext';
+
+function getPasswordStrength(pw: string): { score: number; label: string; color: string } {
+  if (!pw) return { score: 0, label: '', color: '' };
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/\d/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+
+  if (pw.length < 8 || score <= 1) {
+    return { score: 1, label: 'Faible (8 caractères min.)', color: 'bg-red-500 text-red-500' };
+  }
+  if (score <= 3) {
+    return { score: 2, label: 'Moyen', color: 'bg-amber-500 text-amber-500' };
+  }
+  return { score: 3, label: 'Fort', color: 'bg-emerald-500 text-emerald-500' };
+}
 
 export function CloudSyncModal() {
   const {
@@ -32,14 +53,24 @@ export function CloudSyncModal() {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
   if (!cloudSyncOpen) return null;
 
+  const strength = getPasswordStrength(password);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) return;
+    if (mode === 'signup' && password.length < 8) {
+      setFeedback({
+        ok: false,
+        message: 'Utilise un mot de passe d’au moins 8 caractères pour sécuriser ton compte.',
+      });
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     const res =
@@ -106,11 +137,13 @@ export function CloudSyncModal() {
                 </p>
               </div>
 
-              <p className="text-[12.5px] text-[var(--am-text-secondary)] leading-relaxed">
-                Les <strong>morceaux sont partagés automatiquement</strong> entre tous les comptes
-                de l’app, tandis que <strong>tes playlists, tes likes et ton Replay</strong> restent
-                100 % personnels à ton compte.
-              </p>
+              <div className="flex items-start gap-2.5 rounded-xl p-3 bg-[var(--am-bg-subtle)] border border-[var(--am-border)] text-[12px] text-[var(--am-text-secondary)] leading-relaxed">
+                <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                <span>
+                  Tes <strong>playlists, favoris et Replay</strong> sont strictement isolés sur ton
+                  compte (RLS). Les clés serveur restent protégées côté backend.
+                </span>
+              </div>
 
               {cloudSyncError && (
                 <div className="p-3 rounded-xl bg-red-500/12 text-red-500 text-[12.5px]">
@@ -148,8 +181,8 @@ export function CloudSyncModal() {
                 <CloudOff className="w-5 h-5 text-[var(--am-text-tertiary)] shrink-0 mt-0.5" />
                 <p className="text-[12.5px] text-[var(--am-text-secondary)] leading-relaxed">
                   Crée ton propre compte pour accéder au <strong>catalogue commun</strong> tout en
-                  gardant <strong>tes propres playlists, favoris et Replay</strong> synchronisés sur
-                  tes appareils.
+                  gardant <strong>tes propres playlists, favoris et Replay</strong> protégés et
+                  synchronisés sur tes appareils.
                 </p>
               </div>
 
@@ -199,18 +232,52 @@ export function CloudSyncModal() {
                   />
                 </div>
 
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[var(--am-text-tertiary)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mot de passe (6 caractères min.)"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[var(--am-bg)] border border-[var(--am-border-strong)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--am-accent)]/40"
-                  />
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[var(--am-text-tertiary)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={mode === 'signup' ? 8 : 6}
+                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={
+                        mode === 'signup'
+                          ? 'Mot de passe (8 caractères min.)'
+                          : 'Mot de passe'
+                      }
+                      className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[var(--am-bg)] border border-[var(--am-border-strong)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--am-accent)]/40"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--am-text-tertiary)] hover:text-[var(--am-text)] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+
+                  {mode === 'signup' && password.length > 0 && (
+                    <div className="px-1 space-y-1">
+                      <div className="grid grid-cols-3 gap-1">
+                        {[1, 2, 3].map((step) => (
+                          <div
+                            key={step}
+                            className={`h-1 rounded-full transition-colors ${
+                              strength.score >= step
+                                ? strength.color.split(' ')[0]
+                                : 'bg-[var(--am-border-strong)]'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <p className={`text-[11px] font-medium ${strength.color.split(' ')[1]}`}>
+                        Sécurité : {strength.label}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {feedback && (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, X } from 'lucide-react';
 import { useMusic } from '../context/MusicContext';
 import { lookupBestMetadata } from '../services/metadataEnricher';
+import { sanitizeMediaUrl } from '../utils/format';
 
 export function EditTrackModal() {
   const { editingTrack, setEditingTrack, updateTrackMetadata, showToast } = useMusic();
@@ -46,12 +47,13 @@ export function EditTrackModal() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const safeArtwork = sanitizeMediaUrl(artworkUrl, editingTrack.artworkUrl);
     await updateTrackMetadata(editingTrack.id, {
       title: title.trim() || editingTrack.title,
       artist: artist.trim() || editingTrack.artist,
       album: album.trim() || editingTrack.album,
       releaseYear: releaseYear.trim() || undefined,
-      artworkUrl: artworkUrl.trim() || editingTrack.artworkUrl,
+      artworkUrl: safeArtwork || editingTrack.artworkUrl,
     });
     setEditingTrack(null);
   };
@@ -81,7 +83,7 @@ export function EditTrackModal() {
           {/* Preview + Auto-fill */}
           <div className="flex items-center gap-4">
             <img
-              src={artworkUrl || editingTrack.artworkUrl}
+              src={sanitizeMediaUrl(artworkUrl, editingTrack.artworkUrl)}
               alt={title}
               className="w-20 h-20 rounded-xl object-cover shadow-md bg-[var(--am-bg-subtle)] shrink-0"
             />

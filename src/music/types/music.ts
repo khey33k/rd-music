@@ -16,6 +16,8 @@ export interface Track {
   artistId?: (string) | undefined;
   trackNumber?: (number) | undefined;
   addedAt?: (number) | undefined;
+  /** Cloud owner user_id for shared catalog tracks */
+  addedBy?: (string) | undefined;
   /** For local IndexedDB tracks */
   localFileId?: (string) | undefined;
   /** For Telegram Bot tracks */

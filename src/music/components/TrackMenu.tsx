@@ -63,6 +63,7 @@ export function TrackMenu({
     setEditingTrack,
     setNowPlayingOpen,
     allLibraryTracks,
+    cloudUser,
     navigate,
   } = useMusic();
 
@@ -122,6 +123,10 @@ export function TrackMenu({
   const inLib = isTrackInLibrary(track.id);
   const isOffline = offlineIds.has(track.id) || track.source === 'local';
   const isDownloading = downloadingIds.has(track.id);
+  const canModifyTrack =
+    track.source === 'local' ||
+    (track.source === 'telegram' &&
+      (!track.addedBy || !cloudUser || track.addedBy === cloudUser.id));
 
   return (
     <div className="relative" onClick={(e) => e.stopPropagation()}>
@@ -231,7 +236,7 @@ export function TrackMenu({
             </button>
           )}
 
-          {(track.source === 'telegram' || track.source === 'local') && (
+          {canModifyTrack && (
             <button
               type="button"
               onClick={() => {
@@ -363,7 +368,7 @@ export function TrackMenu({
             </>
           )}
 
-          {(track.source === 'local' || track.source === 'telegram') && (
+          {canModifyTrack && (
             <>
               <div className="my-1 border-t border-[var(--am-border)]" />
               <button
