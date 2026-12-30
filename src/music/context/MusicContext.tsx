@@ -234,6 +234,8 @@ interface MusicContextValue {
   isScanningBot: boolean;
   botScanProgress: BotScanProgress | null;
   scanTelegramChannel: (channelRef: string, fromId: number, toId: number) => Promise<{ ok: boolean; message: string }>;
+  toggleTelegramWebhook: (enable: boolean) => Promise<{ ok: boolean; message: string }>;
+  isTogglingWebhook: boolean;
   isSyncingTelegram: boolean;
   isScanningChannel: boolean;
 
@@ -353,6 +355,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [isSyncingTelegram, setIsSyncingTelegram] = useState(false);
   const [isScanningChannel, setIsScanningChannel] = useState(false);
   const [isScanningBot, setIsScanningBot] = useState(false);
+  const [isTogglingWebhook, setIsTogglingWebhook] = useState(false);
   const [botScanProgress, setBotScanProgress] = useState<BotScanProgress | null>(null);
   const botScanAbortRef = useRef<AbortController | null>(null);
 
@@ -888,6 +891,30 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           lastSyncedAt: Date.now(),
         };
 
+        // When 24/7 webhook is active, Telegram disables getUpdates (HTTP 409) — pull live tracks from Supabase instead!
+        if (baseConfig.webhookEnabled && cloudUserIdRef.current) {
+          saveTelegramConfig(baseConfig);
+          setTelegramConfig(baseConfig);
+          const snap = await fetchCloudLibrary(cloudUserIdRef.current);
+          const mergedMap = new Map<string, Track>();
+          for (const t of snap.tracks) mergedMap.set(t.id, t);
+          for (const t of telegramTracks) {
+            if (!mergedMap.has(t.id)) mergedMap.set(t.id, t);
+          }
+          const merged = Array.from(mergedMap.values()).sort(
+            (a, b) => (b.addedAt || 0) - (a.addedAt || 0)
+          );
+          const added = Math.max(0, merged.length - telegramTracks.length);
+          saveTelegramTracks(merged);
+          setTelegramTracks(merged);
+          const msg =
+            added > 0
+              ? `Synchro 24h/24 : +${added} nouveau${added > 1 ? 'x' : ''} morceau${added > 1 ? 'x' : ''} reçu${added > 1 ? 's' : ''} (${merged.length} au total)`
+              : `Connecté à @${verification.username} (Webhook 24h/24 actif • ${merged.length} morceaux)`;
+          showToast(msg);
+          return { ok: true, message: msg };
+        }
+
         const syncRes = await syncTelegramBotAudio(baseConfig, telegramTracks);
         const updatedConfig: TelegramBotConfig = {
           ...baseConfig,
@@ -1057,7 +1084,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const token = telegramConfig.token?.trim();
     const enabled = telegramConfig.autoSyncEnabled !== false;
-    if (!token || !enabled) return;
+    if (!token || !enabled || telegramConfig.webhookEnabled) return;
 
     const runSilentAutoSync = async () => {
       if (document.visibilityState !== 'visible') return;
@@ -1144,7 +1171,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [telegramConfig.token, telegramConfig.autoSyncEnabled, showToast]);
+  }, [telegramConfig.token, telegramConfig.autoSyncEnabled, telegramConfig.webhookEnabled, showToast]);
 
   const scanTelegramChannel = useCallback(
     async (channelRef: string, fromId: number, toId: number) => {
@@ -1691,6 +1718,91 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     if (!cloudUserIdRef.current) return;
     await runCloudSync(cloudUserIdRef.current, false);
   }, [runCloudSync]);
+
+  // Live silent cloud refresh every 35s when 24/7 server webhook is active
+  useEffect(() => {
+    if (!cloudUser?.id || !telegramConfig.webhookEnabled) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && cloudUserIdRef.current) {
+        runCloudSync(cloudUserIdRef.current, true);
+      }
+    }, 35_000);
+    return () => window.clearInterval(timer);
+  }, [cloudUser?.id, telegramConfig.webhookEnabled, runCloudSync]);
+
+  const toggleTelegramWebhook = useCallback(
+    async (enable: boolean): Promise<{ ok: boolean; message: string }> => {
+      setIsTogglingWebhook(true);
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
+        if (!accessToken) {
+          const msg = 'Connecte-toi d’abord à Synchro Cloud pour activer le mode 24h/24.';
+          showToast(msg);
+          return { ok: false, message: msg };
+        }
+
+        const currentCfg = telegramConfigRef.current;
+        if (!currentCfg.token?.trim()) {
+          const msg = 'Connecte d’abord le token de ton bot Telegram.';
+          showToast(msg);
+          return { ok: false, message: msg };
+        }
+
+        // Ensure latest userChatId & bot config are persisted in Supabase before enabling webhook
+        if (cloudUserIdRef.current) {
+          await pushSharedCatalogConfig(cloudUserIdRef.current, currentCfg);
+        }
+
+        const res = await fetch('/api/telegram/webhook-setup', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            action: enable ? 'enable' : 'disable',
+            token: currentCfg.token.trim(),
+          }),
+        });
+
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          enabled?: boolean;
+          message?: string;
+        } | null;
+
+        if (!res.ok || !data?.ok) {
+          const msg =
+            data?.message ||
+            'Webhook 24h/24 disponible uniquement sur rd-music.lovable.app (serveur HTTPS).';
+          showToast(msg);
+          return { ok: false, message: msg };
+        }
+
+        const nextCfg: TelegramBotConfig = {
+          ...currentCfg,
+          webhookEnabled: Boolean(data.enabled),
+        };
+        saveTelegramConfig(nextCfg);
+        setTelegramConfig(nextCfg);
+
+        const msg =
+          data.message ||
+          (data.enabled ? 'Synchro 24h/24 activée !' : 'Webhook 24h/24 désactivé.');
+        showToast(msg);
+        return { ok: true, message: msg };
+      } catch {
+        const msg =
+          'Impossible de contacter le serveur webhook — utilise rd-music.lovable.app publié.';
+        showToast(msg);
+        return { ok: false, message: msg };
+      } finally {
+        setIsTogglingWebhook(false);
+      }
+    },
+    [showToast]
+  );
 
   // ========================
   // AUDIO PLAYER ENGINE (Native AVPlayer Background-Safe on iOS + Dual-Deck AutoMix DJ on Desktop/Android)
@@ -3038,6 +3150,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     isScanningBot,
     botScanProgress,
     scanTelegramChannel,
+    toggleTelegramWebhook,
+    isTogglingWebhook,
     isSyncingTelegram,
     isScanningChannel,
     mediaServerConfig,

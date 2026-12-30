@@ -1,5 +1,6 @@
 import type { ListeningStats, Playlist, TelegramBotConfig, Track } from '../types/music';
 import { supabase } from './supabaseClient';
+import { generateFallbackArtwork } from '../utils/format';
 
 interface SharedTrackRow {
   track_id: string;
@@ -82,7 +83,7 @@ function rowToTrack(r: SharedTrackRow): Track {
     title: r.title,
     artist: r.artist,
     album: r.album || '',
-    artworkUrl: r.artwork_url || '',
+    artworkUrl: r.artwork_url || generateFallbackArtwork(`${r.artist}-${r.title}`),
     duration: r.duration || 0,
     source: (r.source as Track['source']) || 'telegram',
     audioUrl: r.audio_url || '',

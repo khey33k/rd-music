@@ -80,6 +80,8 @@ export interface TelegramBotConfig {
   autoEnrichArtwork: boolean;
   /** Automatically watch the bot and sync/classify/push every 100 new tracks & on new arrivals */
   autoSyncEnabled?: (boolean) | undefined;
+  /** 24/7 server-side Telegram Webhook active (ingests audio into Supabase even when app is closed) */
+  webhookEnabled?: (boolean) | undefined;
 }
 
 export type MediaServerType = 'subsonic' | 'jellyfin';

@@ -14,6 +14,8 @@ import { Route as ApiDeezerSplatRouteImport } from './routes/api/deezer/$'
 import { Route as ApiItunesSplatRouteImport } from './routes/api/itunes/$'
 import { Route as ApiMediaServerProxyRouteImport } from './routes/api/media-server/proxy'
 import { Route as ApiTelegramStreamRouteImport } from './routes/api/telegram/stream'
+import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram/webhook'
+import { Route as ApiTelegramWebhookSetupRouteImport } from './routes/api/telegram/webhook-setup'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +42,16 @@ const ApiTelegramStreamRoute = ApiTelegramStreamRouteImport.update({
   path: '/api/telegram/stream',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTelegramWebhookRoute = ApiTelegramWebhookRouteImport.update({
+  id: '/api/telegram/webhook',
+  path: '/api/telegram/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelegramWebhookSetupRoute = ApiTelegramWebhookSetupRouteImport.update({
+  id: '/api/telegram/webhook-setup',
+  path: '/api/telegram/webhook-setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +59,8 @@ export interface FileRoutesByFullPath {
   '/api/itunes/$': typeof ApiItunesSplatRoute
   '/api/media-server/proxy': typeof ApiMediaServerProxyRoute
   '/api/telegram/stream': typeof ApiTelegramStreamRoute
+  '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
+  '/api/telegram/webhook-setup': typeof ApiTelegramWebhookSetupRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +68,8 @@ export interface FileRoutesByTo {
   '/api/itunes/$': typeof ApiItunesSplatRoute
   '/api/media-server/proxy': typeof ApiMediaServerProxyRoute
   '/api/telegram/stream': typeof ApiTelegramStreamRoute
+  '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
+  '/api/telegram/webhook-setup': typeof ApiTelegramWebhookSetupRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,6 +78,8 @@ export interface FileRoutesById {
   '/api/itunes/$': typeof ApiItunesSplatRoute
   '/api/media-server/proxy': typeof ApiMediaServerProxyRoute
   '/api/telegram/stream': typeof ApiTelegramStreamRoute
+  '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
+  '/api/telegram/webhook-setup': typeof ApiTelegramWebhookSetupRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -71,6 +89,8 @@ export interface FileRouteTypes {
     | '/api/itunes/$'
     | '/api/media-server/proxy'
     | '/api/telegram/stream'
+    | '/api/telegram/webhook'
+    | '/api/telegram/webhook-setup'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -78,6 +98,8 @@ export interface FileRouteTypes {
     | '/api/itunes/$'
     | '/api/media-server/proxy'
     | '/api/telegram/stream'
+    | '/api/telegram/webhook'
+    | '/api/telegram/webhook-setup'
   id:
     | '__root__'
     | '/'
@@ -85,6 +107,8 @@ export interface FileRouteTypes {
     | '/api/itunes/$'
     | '/api/media-server/proxy'
     | '/api/telegram/stream'
+    | '/api/telegram/webhook'
+    | '/api/telegram/webhook-setup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -93,6 +117,8 @@ export interface RootRouteChildren {
   ApiItunesSplatRoute: typeof ApiItunesSplatRoute
   ApiMediaServerProxyRoute: typeof ApiMediaServerProxyRoute
   ApiTelegramStreamRoute: typeof ApiTelegramStreamRoute
+  ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
+  ApiTelegramWebhookSetupRoute: typeof ApiTelegramWebhookSetupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -132,6 +158,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTelegramStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/telegram/webhook': {
+      id: '/api/telegram/webhook'
+      path: '/api/telegram/webhook'
+      fullPath: '/api/telegram/webhook'
+      preLoaderRoute: typeof ApiTelegramWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram/webhook-setup': {
+      id: '/api/telegram/webhook-setup'
+      path: '/api/telegram/webhook-setup'
+      fullPath: '/api/telegram/webhook-setup'
+      preLoaderRoute: typeof ApiTelegramWebhookSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -141,6 +181,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiItunesSplatRoute: ApiItunesSplatRoute,
   ApiMediaServerProxyRoute: ApiMediaServerProxyRoute,
   ApiTelegramStreamRoute: ApiTelegramStreamRoute,
+  ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,
+  ApiTelegramWebhookSetupRoute: ApiTelegramWebhookSetupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

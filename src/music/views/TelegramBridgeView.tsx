@@ -19,6 +19,7 @@ import {
   Square,
   Upload,
   Users,
+  Zap,
 } from 'lucide-react';
 import { useMusic } from '../context/MusicContext';
 import { TrackRow } from '../components/TrackRow';
@@ -38,6 +39,10 @@ export function TelegramBridgeView() {
     isScanningBot,
     botScanProgress,
     scanTelegramChannel,
+    toggleTelegramWebhook,
+    isTogglingWebhook,
+    cloudUser,
+    setCloudSyncOpen,
     enrichLibraryMetadata,
     exportLibraryBackup,
     importLibraryBackup,
@@ -286,6 +291,64 @@ export function TelegramBridgeView() {
               className="w-4 h-4 accent-[#FA233B]"
             />
           </label>
+
+          {/* 24/7 Server Webhook Auto-Sync Card */}
+          <div className="p-3.5 rounded-xl bg-[var(--am-bg)] border border-[var(--am-border)] space-y-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Zap className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-[13.5px] font-semibold">Synchro 24h/24 (Webhook Serveur)</p>
+                    <span
+                      className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full ${
+                        telegramConfig.webhookEnabled
+                          ? 'bg-emerald-500/15 text-emerald-500'
+                          : 'bg-[var(--am-bg-subtle)] text-[var(--am-text-tertiary)]'
+                      }`}
+                    >
+                      {telegramConfig.webhookEnabled ? 'Actif 24h/24' : 'Inactif'}
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-[var(--am-text-secondary)] mt-0.5 leading-snug">
+                    Chaque son transféré à votre bot est ajouté, classé et disponible pour tous vos
+                    amis automatiquement — même appli et iPhone fermés.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              {!cloudUser ? (
+                <button
+                  type="button"
+                  onClick={() => setCloudSyncOpen(true)}
+                  className="px-3.5 py-1.5 rounded-lg bg-[var(--am-accent-soft)] text-[var(--am-accent)] text-[12.5px] font-semibold cursor-pointer"
+                >
+                  Se connecter à Synchro Cloud d’abord
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isTogglingWebhook || !telegramConfig.token}
+                  onClick={async () => {
+                    const res = await toggleTelegramWebhook(!telegramConfig.webhookEnabled);
+                    setStatus(res);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+                    telegramConfig.webhookEnabled
+                      ? 'bg-red-500/12 text-red-500 hover:bg-red-500/20'
+                      : 'bg-emerald-500 hover:bg-emerald-600 text-white'
+                  }`}
+                >
+                  {isTogglingWebhook && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {telegramConfig.webhookEnabled
+                    ? 'Désactiver le webhook 24h/24'
+                    : 'Activer la synchro 24h/24'}
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Status & Connection Badges */}
           {telegramConfig.botUsername && (
