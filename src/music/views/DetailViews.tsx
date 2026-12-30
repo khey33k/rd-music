@@ -157,17 +157,33 @@ export function AlbumDetailView({
 }
 
 export function ArtistDetailView({ artistName }: { artistName: string }) {
-  const { allLibraryTracks, playQueue } = useMusic();
+  const { allLibraryTracks, favoriteIds, listeningStats, playQueue } = useMusic();
+  const [showAllSongs, setShowAllSongs] = useState(false);
+
+  useEffect(() => {
+    setShowAllSongs(false);
+  }, [artistName]);
 
   const artistTracks = useMemo(
     () =>
-      allLibraryTracks.filter((t) => {
-        const target = artistName.toLowerCase();
-        const primary = stripFeaturing(t.artist).toLowerCase();
-        return t.artist.toLowerCase() === target || primary === target;
-      }),
-    [allLibraryTracks, artistName]
+      allLibraryTracks
+        .filter((t) => {
+          const target = artistName.toLowerCase();
+          const primary = stripFeaturing(t.artist).toLowerCase();
+          return t.artist.toLowerCase() === target || primary === target;
+        })
+        .sort((a, b) => {
+          const scoreA =
+            (listeningStats.trackPlays[a.id] || 0) * 10 + (favoriteIds.has(a.id) ? 15 : 0);
+          const scoreB =
+            (listeningStats.trackPlays[b.id] || 0) * 10 + (favoriteIds.has(b.id) ? 15 : 0);
+          if (scoreB !== scoreA) return scoreB - scoreA;
+          return (b.addedAt || 0) - (a.addedAt || 0);
+        }),
+    [allLibraryTracks, artistName, listeningStats.trackPlays, favoriteIds]
   );
+
+  const visibleArtistTracks = showAllSongs ? artistTracks : artistTracks.slice(0, 5);
 
   const artistAlbums = useMemo(() => groupTracksIntoAlbums(artistTracks), [artistTracks]);
   const heroArt = artistTracks[0]?.artworkUrl || artistAlbums[0]?.artworkUrl;
@@ -216,11 +232,22 @@ export function ArtistDetailView({ artistName }: { artistName: string }) {
         </div>
       </div>
 
-      {/* Songs */}
+      {/* Top 5 Songs + Voir plus (Apple Music Artist UX!) */}
       <section>
-        <h2 className="text-[20px] font-bold tracking-[-0.02em] mb-3">Morceaux</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-[20px] font-bold tracking-[-0.02em]">Titres phares</h2>
+          {artistTracks.length > 5 && (
+            <button
+              type="button"
+              onClick={() => setShowAllSongs((v) => !v)}
+              className="text-[13.5px] font-semibold text-[var(--am-accent)] hover:underline cursor-pointer"
+            >
+              {showAllSongs ? 'Voir moins' : `Tout voir (${artistTracks.length})`}
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-0.5">
-          {artistTracks.map((track, idx) => (
+          {visibleArtistTracks.map((track, idx) => (
             <TrackRow
               key={track.id}
               track={track}
@@ -230,6 +257,19 @@ export function ArtistDetailView({ artistName }: { artistName: string }) {
             />
           ))}
         </div>
+        {artistTracks.length > 5 && (
+          <div className="pt-3">
+            <button
+              type="button"
+              onClick={() => setShowAllSongs((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[var(--am-bg-subtle)] hover:bg-[var(--am-bg-active)] border border-[var(--am-border)] text-[13px] font-semibold text-[var(--am-accent)] transition-colors cursor-pointer active:scale-95"
+            >
+              {showAllSongs
+                ? 'Réduire la liste'
+                : `Voir plus (${artistTracks.length - 5} autres titres)`}
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Albums */}
