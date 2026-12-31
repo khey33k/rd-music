@@ -58,12 +58,14 @@ export interface CloudLibrarySnapshot {
 }
 
 function trackToSharedRow(userId: string, t: Track): SharedTrackRow {
+  const artwork =
+    t.artworkUrl && !t.artworkUrl.startsWith('data:image/svg+xml') ? t.artworkUrl : '';
   return {
     track_id: t.id,
     title: t.title || 'Sans titre',
     artist: t.artist || 'Artiste inconnu',
     album: t.album || '',
-    artwork_url: t.artworkUrl || '',
+    artwork_url: artwork,
     duration: Math.round(t.duration || 0),
     source: t.source || 'telegram',
     audio_url: t.source === 'telegram' ? '' : t.audioUrl || '',

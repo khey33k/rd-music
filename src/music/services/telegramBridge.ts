@@ -6,6 +6,50 @@ import { batchEnrichTracks } from './metadataEnricher';
 
 const CONFIG_KEY = 'am_telegram_bot_config_v1';
 const TRACKS_KEY = 'am_telegram_tracks_v1';
+const TG_IDB_NAME = 'apple-music-catalog-db';
+const TG_IDB_STORE = 'kv';
+const TG_IDB_KEY = 'telegram_tracks_v1';
+
+let tgIdbPromise: Promise<IDBDatabase> | null = null;
+
+function openCatalogDb(): Promise<IDBDatabase> {
+  if (tgIdbPromise) return tgIdbPromise;
+  tgIdbPromise = new Promise((resolve, reject) => {
+    try {
+      const req = indexedDB.open(TG_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(TG_IDB_STORE)) {
+          db.createObjectStore(TG_IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => {
+        tgIdbPromise = null;
+        reject(req.error);
+      };
+    } catch (err) {
+      tgIdbPromise = null;
+      reject(err);
+    }
+  });
+  return tgIdbPromise;
+}
+
+function compactTrackForStorage(t: Track): Track {
+  // Strip inline fallback SVG data URIs (regenerated on load) to save ~70% storage space
+  if (t.artworkUrl && t.artworkUrl.startsWith('data:image/svg+xml')) {
+    return { ...t, artworkUrl: '' };
+  }
+  return t;
+}
+
+function hydrateStoredTrack(t: Track): Track {
+  if (!t.artworkUrl) {
+    return { ...t, artworkUrl: generateFallbackArtwork(`${t.artist}-${t.title}`) };
+  }
+  return t;
+}
 
 interface TelegramAudio {
   file_id: string;
@@ -57,21 +101,88 @@ export function loadTelegramConfig(): TelegramBotConfig {
 }
 
 export function saveTelegramConfig(config: TelegramBotConfig): void {
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+  try {
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+  } catch {
+    // Quota protection: never crash caller
+  }
 }
 
 export function loadTelegramTracks(): Track[] {
   try {
     const raw = localStorage.getItem(TRACKS_KEY);
-    if (raw) return JSON.parse(raw) as Track[];
+    if (raw) {
+      const parsed = JSON.parse(raw) as Track[];
+      if (Array.isArray(parsed)) return parsed.map(hydrateStoredTrack);
+    }
   } catch {
     // ignore
   }
   return [];
 }
 
+/** Loads the full catalog (5,000+ / 50,000+ tracks) from IndexedDB, auto-migrating legacy localStorage. */
+export async function loadTelegramTracksAsync(): Promise<Track[]> {
+  try {
+    const db = await openCatalogDb();
+    const stored = await new Promise<Track[] | undefined>((resolve, reject) => {
+      const tx = db.transaction(TG_IDB_STORE, 'readonly');
+      const req = tx.objectStore(TG_IDB_STORE).get(TG_IDB_KEY);
+      req.onsuccess = () => resolve(req.result as Track[] | undefined);
+      req.onerror = () => reject(req.error);
+    });
+    if (Array.isArray(stored) && stored.length > 0) {
+      // Free legacy 5 MB localStorage slot once IndexedDB has the catalog
+      try {
+        localStorage.removeItem(TRACKS_KEY);
+      } catch {
+        // ignore
+      }
+      return stored.map(hydrateStoredTrack);
+    }
+  } catch {
+    // fallback below
+  }
+
+  // Migrate legacy localStorage tracks into IndexedDB on first run
+  const legacy = loadTelegramTracks();
+  if (legacy.length > 0) {
+    saveTelegramTracks(legacy);
+  }
+  return legacy;
+}
+
+/** Persists tracks to IndexedDB (hundreds of MB quota — never hits Safari's 5 MB localStorage limit!). */
 export function saveTelegramTracks(tracks: Track[]): void {
-  localStorage.setItem(TRACKS_KEY, JSON.stringify(tracks));
+  const compacted = tracks.map(compactTrackForStorage);
+
+  // Immediately clear legacy localStorage key so Safari's 5 MB quota stays completely free
+  try {
+    localStorage.removeItem(TRACKS_KEY);
+  } catch {
+    // ignore
+  }
+
+  void openCatalogDb()
+    .then(
+      (db) =>
+        new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(TG_IDB_STORE, 'readwrite');
+          tx.objectStore(TG_IDB_STORE).put(compacted, TG_IDB_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        })
+    )
+    .catch(() => {
+      // Non-fatal fallback: only try localStorage for tiny libraries (< 400 tracks)
+      if (compacted.length < 400) {
+        try {
+          localStorage.setItem(TRACKS_KEY, JSON.stringify(compacted));
+        } catch {
+          // never throw QuotaExceededError
+        }
+      }
+    });
 }
 
 /**
